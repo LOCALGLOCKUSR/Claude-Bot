@@ -6,6 +6,7 @@ import { BotForm } from './BotForm'
 import { Chat } from './Chat'
 import { Home } from './Home'
 import { SettingsView } from './SettingsView'
+import { UpdateCard, useUpdates } from './Updates'
 import { useChat } from './useChat'
 
 export type Route =
@@ -20,6 +21,7 @@ export function App() {
   const [settings, setSettings] = useState<Settings | null>(null)
   const refresh = useCallback(async () => setBots(await window.api.bots.list()), [])
   const chat = useChat(refresh)
+  const updates = useUpdates()
 
   useEffect(() => {
     void refresh()
@@ -53,11 +55,12 @@ export function App() {
             </button>
           ))}
         </div>
+        <UpdateCard state={updates} />
         {nav('Réglages', { view: 'settings' })}
       </nav>
       <main className="min-w-0 flex-1 overflow-y-auto">
         {!settings ? null : route.view === 'settings' ? (
-          <SettingsView settings={settings} onChange={setSettings} />
+          <SettingsView settings={settings} onChange={setSettings} updates={updates} />
         ) : route.view === 'form' ? (
           <BotForm key={route.botId ?? 'new'} bot={bot} onDone={async (saved) => {
             await refresh()

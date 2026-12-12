@@ -6,7 +6,8 @@ import { createInterface } from 'node:readline'
 import { classify, ProviderError, type ModelProvider, type SendRequest, type Usage } from './types'
 
 /** Finds the user's own, unmodified Claude Code binary. It is never bundled. */
-export function findClaude(env: NodeJS.ProcessEnv = process.env, platform = process.platform): string | null {
+export function findClaude(env: NodeJS.ProcessEnv = process.env, platform = process.platform, chosen?: string): string | null {
+  if (chosen && existsSync(chosen)) return chosen
   const name = platform === 'win32' ? 'claude.exe' : 'claude'
   const dirs = [join(homedir(), '.local', 'bin'), ...(env.PATH ?? env.Path ?? '').split(delimiter)]
   return dirs.filter(Boolean).map((d) => join(d, name)).find((p) => existsSync(p)) ?? null
@@ -39,7 +40,7 @@ export function transcriptPrompt(history: SendRequest['history']): string {
   return `Conversation précédente :\n\n${past.slice(-60_000)}\n\nNouveau message :\n${last}`
 }
 
-export function createCliProvider(options: { cwd: string; binary?: () => string | null }): ModelProvider {
+export function createCliProvider(options: { cwd: string; binary?: () => string | null; env?: (binary: string) => NodeJS.ProcessEnv }): ModelProvider {
   const locate = options.binary ?? (() => findClaude())
 
   const run = (req: SendRequest, sessionId: string | null): Promise<Usage> =>
@@ -48,7 +49,7 @@ export function createCliProvider(options: { cwd: string; binary?: () => string 
       if (!binary) return reject(new ProviderError('claude_missing', 'Claude Code est introuvable'))
       // Arguments are passed as an array, the message goes through stdin: no shell involved.
       const child = spawn(binary, claudeArgs(req.model, req.system, sessionId), {
-        cwd: options.cwd, env: childEnv(process.env), shell: false, windowsHide: true, signal: req.signal,
+        cwd: options.cwd, env: { ...childEnv(process.env), ...options.env?.(binary) }, shell: false, windowsHide: true, signal: req.signal,
       })
       let stderr = ''
       let result: any = null
@@ -96,12 +97,11 @@ export function createCliProvider(options: { cwd: string; binary?: () => string 
 }
 
 /** Uses `claude auth status`; we never read credentials ourselves. */
-export function claudeStatus(): Promise<{ installed: boolean; loggedIn: boolean }> {
-  const binary = findClaude()
+export function claudeStatus(binary = findClaude()): Promise<{ installed: boolean; loggedIn: boolean; path?: string }> {
   if (!binary) return Promise.resolve({ installed: false, loggedIn: false })
   return new Promise((resolve) => {
     const child = spawn(binary, ['auth', 'status'], { env: childEnv(process.env), windowsHide: true, stdio: 'ignore', timeout: 15_000 })
-    child.on('error', () => resolve({ installed: true, loggedIn: false }))
-    child.on('close', (code) => resolve({ installed: true, loggedIn: code === 0 }))
+    child.on('error', () => resolve({ installed: true, loggedIn: false, path: binary }))
+    child.on('close', (code) => resolve({ installed: true, loggedIn: code === 0, path: binary }))
   })
 }

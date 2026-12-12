@@ -1,4 +1,4 @@
-import { ACCESSORIES, BODIES, bodyPath, EYES, MOUTHS, rectPath, type Avatar } from '../../shared/avatar'
+import { ACCESSORIES, BODIES, bodyPath, EYE_OFFSET, EYES, MOUTHS, rectPath, type Avatar } from '../../shared/avatar'
 
 export type Mood = 'idle' | 'thinking' | 'working' | 'error'
 
@@ -9,7 +9,8 @@ export function AvatarView({ avatar, size = 32, mood = 'idle' }: { avatar: Avata
     <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true"
       className={mood === 'thinking' ? 'float' : mood === 'working' ? 'busy' : ''}>
       <path d={bodyPath(BODIES[avatar.body])} fill={mood === 'error' ? '#B9B9B0' : avatar.color} />
-      <path d={rectPath([...EYES[eyes], ...MOUTHS[mouth]])} fill="#0B1410" />
+      <path d={rectPath(EYES[eyes])} fill="#0B1410" transform={`translate(0 ${EYE_OFFSET[avatar.body] ?? 0})`} />
+      <path d={rectPath(MOUTHS[mouth])} fill="#0B1410" />
       <path d={rectPath(ACCESSORIES[avatar.accessory])} fill="#FFD166" />
     </svg>
   )

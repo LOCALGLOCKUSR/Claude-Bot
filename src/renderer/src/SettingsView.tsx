@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { ClaudeStatus, ProviderKind, Settings, Theme } from '../../shared/types'
+import type { ClaudeStatus, ProviderKind, Settings, Theme, UpdateState } from '../../shared/types'
 import { ClaudeHelp, needsSetup } from './ClaudeHelp'
+import { VersionInfo } from './Updates'
 
-export function SettingsView({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
+export function SettingsView({ settings, onChange, updates }: { settings: Settings; onChange: (s: Settings) => void; updates?: UpdateState }) {
   const [status, setStatus] = useState<ClaudeStatus>()
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
@@ -16,6 +17,14 @@ export function SettingsView({ settings, onChange }: { settings: Settings; onCha
       <span><strong>{title}</strong><br /><span className="text-mut">{text}</span></span>
     </label>
   )
+  const [installing, setInstalling] = useState(false)
+  const reinstall = async () => {
+    setInstalling(true)
+    setError('')
+    try { await window.api.claude.install(); check() }
+    catch { setError('L’installation a échoué. Vérifie ta connexion et l’espace disque.') }
+    finally { setInstalling(false) }
+  }
   const saveKey = async (value: string) => {
     setError('')
     try { onChange(await window.api.settings.setApiKey(value)); setKey('') }
@@ -41,11 +50,19 @@ export function SettingsView({ settings, onChange }: { settings: Settings; onCha
         </div>
       )}
       {needsSetup(settings, status) ? <ClaudeHelp settings={settings} status={status} onRetry={check} />
-        : settings.provider === 'subscription' && status && <p className="text-acc">Claude Code est installé et connecté.</p>}
+        : settings.provider === 'subscription' && status && <p className="text-acc break-all">Claude Code est installé et connecté{status.path ? ` (${status.path})` : ''}.</p>}
+      {settings.provider === 'subscription' && status?.installed && (
+        <button className="btn-soft self-start" disabled={installing} onClick={() => void reinstall()}>
+          {installing ? 'Téléchargement de Claude Code…' : 'Mettre à jour ou déplacer Claude Code'}
+        </button>
+      )}
+      {error && settings.provider === 'subscription' && <p role="alert" className="text-err">{error}</p>}
       <h2 className="mt-2 font-semibold">Apparence</h2>
       <select className="field w-60" aria-label="Thème" value={settings.theme} onChange={async (e) => onChange(await window.api.settings.setTheme(e.target.value as Theme))}>
         <option value="light">Clair</option><option value="dark">Sombre</option>
       </select>
+      <h2 className="mt-2 font-semibold">Mises à jour</h2>
+      <VersionInfo state={updates} />
       <p className="mt-4 text-sm text-mut">Projet open source non officiel, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</p>
     </div>
   )

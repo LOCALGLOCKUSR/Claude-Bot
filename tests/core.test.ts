@@ -1,14 +1,16 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createChatService, systemPrompt } from '../src/main/chat'
+import { downloadClaude, loginScript } from '../src/main/claudeInstall'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
-import { childEnv, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
+import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
 import { createFakeProvider } from '../src/main/providers/fake'
 import type { ModelProvider } from '../src/main/providers/types'
-import { DEFAULT_AVATAR } from '../src/shared/avatar'
+import { BODIES, DEFAULT_AVATAR } from '../src/shared/avatar'
 import { botInputSchema } from '../src/shared/schema'
 import type { BotInput, ChatEvent } from '../src/shared/types'
 
@@ -46,7 +48,7 @@ describe('store', () => {
   })
   it('rejects invalid bots', () => {
     expect(botInputSchema.safeParse({ ...input, name: ' ' }).success).toBe(false)
-    expect(botInputSchema.safeParse({ ...input, avatar: { ...DEFAULT_AVATAR, body: 'crab' } }).success).toBe(false)
+    expect(botInputSchema.safeParse({ ...input, avatar: { ...DEFAULT_AVATAR, body: 'dragon' } }).success).toBe(false)
   })
 })
 
@@ -95,7 +97,9 @@ describe('bots have no tools', () => {
     expect(childEnv({ ANTHROPIC_API_KEY: 'x', PATH: 'p' })).toEqual({ PATH: 'p' })
   })
   it('tells the bot it cannot act', () => {
-    expect(systemPrompt({ ...input, id: 'x', createdAt: 0, inputTokens: 0, outputTokens: 0 })).toContain('aucun outil')
+    const prompt = systemPrompt({ ...input, id: 'x', createdAt: 0, inputTokens: 0, outputTokens: 0 })
+    expect(prompt).toContain('aucun outil')
+    expect(prompt).toContain('adresse e-mail')
   })
 })
 
@@ -125,5 +129,40 @@ describe.skipIf(process.platform === 'win32')('claude process', () => {
   })
   it('replays history when there is no session', () => {
     expect(transcriptPrompt([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }])).toContain('Toi : b')
+  })
+})
+
+describe('installing Claude Code', () => {
+  const content = 'fake binary'
+  const server = (checksum: string) => (async (url: string) => {
+    if (url.endsWith('/latest')) return new Response('9.9.9\n')
+    if (url.endsWith('/manifest.json')) return Response.json({ platforms: { 'win32-x64': { checksum, size: content.length } } })
+    return new Response(content)
+  }) as typeof fetch
+  const sha = createHash('sha256').update(content).digest('hex')
+  const options = { baseUrl: 'http://x', platform: 'win32-x64', verify: async () => {} }
+
+  it('downloads into the chosen folder and is then found', async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'cc-')), 'ClaudeCode')
+    const seen: number[] = []
+    const path = await downloadClaude(dir, { ...options, fetcher: server(sha), onProgress: (p) => seen.push(p) })
+    expect(readFileSync(path, 'utf8')).toBe(content)
+    expect(seen.at(-1)).toBe(100)
+    expect(findClaude({ PATH: '' }, 'win32', path)).toBe(path)
+  })
+  it('keeps nothing when the checksum or signature is wrong', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cc-'))
+    await expect(downloadClaude(dir, { ...options, fetcher: server('0'.repeat(64)) })).rejects.toThrow('empreinte')
+    await expect(downloadClaude(dir, { ...options, fetcher: server(sha), verify: async () => { throw new Error('Signature') } })).rejects.toThrow('Signature')
+    expect(readdirSync(dir)).toEqual([])
+  })
+  it('quotes the path in the sign-in script', () => {
+    expect(loginScript('D:\\Mes outils & 100%\\claude.exe')).toContain('"D:\\Mes outils & 100%%\\claude.exe" auth login')
+  })
+  it('has 16x16 creatures', () => {
+    for (const rows of Object.values(BODIES)) {
+      expect(rows.length).toBeLessThanOrEqual(16)
+      for (const row of rows) expect([0, 16]).toContain(row.length)
+    }
   })
 })

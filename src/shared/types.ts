@@ -22,8 +22,15 @@ export type ChatEvent =
   | { conversationId: string; type: 'done' }
   | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
 
+export interface UpdateState {
+  status: 'idle' | 'latest' | 'available' | 'downloading' | 'ready' | 'error'
+  current: string
+  version?: string
+  percent?: number
+  detail?: string
+}
 export interface Settings { provider: ProviderKind; theme: Theme; hasApiKey: boolean }
-export interface ClaudeStatus { installed: boolean; loggedIn: boolean }
+export interface ClaudeStatus { installed: boolean; loggedIn: boolean; path?: string }
 
 export interface Api {
   bots: {
@@ -49,5 +56,18 @@ export interface Api {
     setTheme(t: Theme): Promise<Settings>
     setApiKey(key: string): Promise<Settings>
     claudeStatus(): Promise<ClaudeStatus>
+  }
+  claude: {
+    /** Asks for a folder, then downloads Claude Code there. False if the user cancels. */
+    install(): Promise<boolean>
+    login(): Promise<void>
+    onProgress(listener: (percent: number) => void): () => void
+  }
+  updates: {
+    get(): Promise<UpdateState>
+    check(): Promise<UpdateState>
+    download(): Promise<void>
+    install(): Promise<void>
+    onState(listener: (state: UpdateState) => void): () => void
   }
 }

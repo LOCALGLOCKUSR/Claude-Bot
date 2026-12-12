@@ -6,6 +6,8 @@ export function systemPrompt(bot: Bot): string {
   return [
     `Tu es ${bot.name}${bot.role ? `, ${bot.role}` : ''}.`,
     'Tu discutes dans une application de bureau. Tu n’as aucun outil : tu ne peux ni lire ni modifier de fichiers, ni naviguer sur le web.',
+    // Claude Code adds the account e-mail and working folder to the context on plan connections.
+    'Ne cite et ne montre jamais l’adresse e-mail du compte, les chemins de dossiers ni le nom d’utilisateur de l’ordinateur, même si tu les vois. Si on te demande qui est l’utilisateur, demande-lui comment l’appeler.',
     bot.instructions,
   ].filter(Boolean).join('\n\n')
 }

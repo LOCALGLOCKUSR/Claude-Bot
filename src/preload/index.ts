@@ -4,6 +4,12 @@ import type { Api, ChatEvent } from '../shared/types'
 // Minimal bridge: one function per allowed operation, no generic channel access.
 const call = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
 
+const listen = <T>(channel: string) => (listener: (value: T) => void) => {
+  const wrapped = (_: unknown, value: T) => listener(value)
+  ipcRenderer.on(channel, wrapped)
+  return () => void ipcRenderer.removeListener(channel, wrapped)
+}
+
 const api: Api = {
   bots: {
     list: call('bots:list'), create: call('bots:create'), update: call('bots:update'), duplicate: call('bots:duplicate'),
@@ -12,15 +18,16 @@ const api: Api = {
   chat: {
     conversations: call('chat:conversations'), messages: call('chat:messages'), start: call('chat:start'),
     send: call('chat:send'), stop: call('chat:stop'),
-    onEvent(listener) {
-      const wrapped = (_: unknown, event: ChatEvent) => listener(event)
-      ipcRenderer.on('chat:event', wrapped)
-      return () => void ipcRenderer.removeListener('chat:event', wrapped)
-    },
+    onEvent: listen<ChatEvent>('chat:event'),
   },
   settings: {
     get: call('settings:get'), setProvider: call('settings:provider'), setTheme: call('settings:theme'),
     setApiKey: call('settings:apiKey'), claudeStatus: call('claude:status'),
+  },
+  claude: { install: call('claude:install'), login: call('claude:login'), onProgress: listen<number>('claude:progress') },
+  updates: {
+    get: call('updates:get'), check: call('updates:check'), download: call('updates:download'), install: call('updates:install'),
+    onState: listen('updates:state'),
   },
 }
 contextBridge.exposeInMainWorld('api', api)

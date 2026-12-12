@@ -2,7 +2,7 @@ appId: com.localglockusr.claudebot
 productName: Claude Bot
 directories:
   output: dist
-  buildResources: build
+  buildResources: config
 files:
   - out/**
   - package.json
@@ -13,3 +13,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+# Writes latest.yml, which the in-app updater reads. Publishing itself is done by CI.
+publish:
+  provider: github
+  owner: LOCALGLOCKUSR
+  repo: Claude-Bot

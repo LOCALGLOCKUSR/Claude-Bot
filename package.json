@@ -1,23 +1,20 @@
 {
   "name": "claude-bot",
   "productName": "Claude Bot",
-  "version": "0.1.0",
-  "description": "Unofficial desktop app to create pixel bots. Not affiliated with Anthropic.",
-  "license": "MIT",
-  "author": "LOCALGLOCKUSR",
+  "version": "0.2.0",
   "description": "Desktop workshop for pixel-avatar bots powered by Claude",
-  "author": "LOCALGLOCKUSR",
   "license": "MIT",
+  "author": "LOCALGLOCKUSR",
   "main": "out/main/index.js",
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "electron-vite dev --config config/electron.vite.config.ts",
+    "build": "electron-vite build --config config/electron.vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dist": "npm run build && electron-builder --win nsis --publish never"
+    "dist": "npm run build && electron-builder --config config/electron-builder.yml --win nsis --publish never"
   },
   "devDependencies": {
     "@fontsource/inter": "^5.3.1",
@@ -40,6 +37,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "electron-updater": "^6.8.11",
     "zod": "^4.6.7"
   }
 }

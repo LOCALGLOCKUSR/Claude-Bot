@@ -22,7 +22,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ClaudeBot-Windows
-          path: dist/ClaudeBot-Setup-*.exe
+          path: |
+            dist/ClaudeBot-Setup-*.exe
+            dist/ClaudeBot-Setup-*.exe.blockmap
+            dist/latest.yml
           if-no-files-found: error
   secrets:
     runs-on: ubuntu-latest
@@ -45,13 +48,16 @@ jobs:
         with:
           name: ClaudeBot-Windows
           path: installer
-      # Publishes one pre-release per package.json version; bump the version to release again.
+      # One release per package.json version: bump the version to publish an update.
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already released"; exit 0; fi
+          # Fixed name so the README can link straight to the latest installer.
+          cp installer/ClaudeBot-Setup-*.exe ClaudeBot-Setup.exe
+          mv ClaudeBot-Setup.exe installer/
           (cd installer && sha256sum *.exe > SHA256SUMS.txt)
-          gh release create "$tag" installer/* --target "$GITHUB_SHA" --prerelease \
-            --title "Claude Bot $tag (beta)" \
-            --notes "Early beta, not yet tested on a real Windows machine. Unsigned installer. Unofficial project, not affiliated with Anthropic."
+          gh release create "$tag" installer/* --target "$GITHUB_SHA" --latest \
+            --title "Claude Bot $tag" --generate-notes \
+            --notes "Unofficial project, not affiliated with Anthropic. Unsigned installer. Already installed 0.2.0 or later? Update from inside the app."

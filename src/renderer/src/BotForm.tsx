@@ -6,11 +6,11 @@ import type { Bot, BotInput } from '../../shared/types'
 import { AvatarView, Tile } from './AvatarView'
 
 const PARTS = [
-  { key: 'body', label: 'Corps', options: Object.keys(BODIES), names: ['Blob', 'Robot', 'Fantôme', 'Champignon'] },
+  { key: 'body', label: 'Corps', options: Object.keys(BODIES), names: ['Blob', 'Robot', 'Fantôme', 'Champignon', 'Crabe', 'Chat', 'Poulpe', 'Grenouille', 'Alien'] },
   { key: 'eyes', label: 'Yeux', options: Object.keys(EYES), names: ['Ronds', 'Traits', 'Grands', 'Visière'] },
   { key: 'mouth', label: 'Bouche', options: Object.keys(MOUTHS), names: ['Sourire', 'Neutre', 'Ouverte'] },
-  { key: 'accessory', label: 'Accessoire', options: Object.keys(ACCESSORIES), names: ['Aucun', 'Antenne', 'Couronne', 'Casque'] },
-  { key: 'color', label: 'Couleur', options: [...COLORS], names: ['Vert', 'Violet', 'Orange', 'Cyan', 'Rose'] },
+  { key: 'accessory', label: 'Accessoire', options: Object.keys(ACCESSORIES), names: ['Aucun', 'Antenne', 'Couronne', 'Casque', 'Nœud', 'Cornes', 'Casquette'] },
+  { key: 'color', label: 'Couleur', options: [...COLORS], names: ['Vert', 'Violet', 'Orange', 'Cyan', 'Rose', 'Rouge', 'Jaune', 'Bleu', 'Blanc'] },
 ] as const
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!

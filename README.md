@@ -7,7 +7,11 @@
   <img src="https://img.shields.io/badge/status-beta-FFB066" alt="beta">
 </p>
 
-<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+<p align="center"><b>English</b> · <a href="docs/README.fr.md">Français</a></p>
+
+<p align="center">
+  <a href="https://github.com/LOCALGLOCKUSR/Claude-Bot/releases/latest/download/ClaudeBot-Setup.exe"><img src="docs/images/download.svg" alt="Download for Windows" width="280"></a>
+</p>
 
 > [!IMPORTANT]
 > **Unofficial project.** Claude Bot is not made, endorsed or supported by Anthropic, and has no affiliation with it. "Claude" and "Claude Code" are trademarks of Anthropic.
@@ -21,7 +25,7 @@ A Windows desktop app to create little pixel bots, each with its own face, role 
 | ![Bot editor](docs/images/create.png) | ![Chat](docs/images/chat-dark.png) |
 
 ## Features
-- Avatar editor: body, eyes, mouth, accessory, color, or random
+- Avatar editor: 9 original creatures (yes, there is a crab), eyes, mouths, accessories, colors, or random
 - Per-bot name, role, instructions and model
 - Streaming chat, stop button, conversation history
 - Import and export bots as JSON (no secrets inside)
@@ -29,20 +33,22 @@ A Windows desktop app to create little pixel bots, each with its own face, role 
 - Chat only: bots have no tools and cannot touch your files
 
 ## Install
-1. Download `ClaudeBot-Setup-*.exe` from [Releases](https://github.com/LOCALGLOCKUSR/Claude-Bot/releases).
-2. Run it. The installer is unsigned, so SmartScreen warns you: **More info**, then **Run anyway**.
+1. [Download the installer](https://github.com/LOCALGLOCKUSR/Claude-Bot/releases/latest/download/ClaudeBot-Setup.exe) and run it. You choose the folder.
+2. It is unsigned, so SmartScreen warns you: **More info**, then **Run anyway**.
 
-This is an early beta that has not yet been tested on a real Windows machine. [Reports are welcome](https://github.com/LOCALGLOCKUSR/Claude-Bot/issues).
+After that, the app tells you when a new version is out and installs it for you.
 
 ## Connect
-- **Your Claude plan:** install [Claude Code](https://code.claude.com/docs/en/setup) with the native installer, run `claude`, then `/login`. The app runs your own unmodified `claude` binary and never reads your credentials. One person per install; do not share a plan.
+- **Your Claude plan:** click **Installer Claude Code** in the app, pick a disk or folder (about 300 MB), then **Me connecter**. The app downloads Anthropic's official binary and checks it; an existing install is detected. Sign-in happens in Claude Code and the app never reads your credentials. Settings and sessions of Claude Code stay in your user profile. One person per install; do not share a plan.
 - **API key:** paste it in Settings. It is encrypted with the OS keystore and usage is billed by Anthropic.
+
+**Privacy:** on a plan connection, Claude Code adds your account e-mail to what the model sees. Bots are told never to repeat it, which is an instruction and not a guarantee.
 
 You are responsible for following [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) with your own account.
 
 ## Develop
 Node 22.13+. `npm ci`, then `npm run dev`, `npm test`, `npm run dist`.
-Design decisions are in [`docs/adr`](docs/adr). See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
+Design decisions are in [`docs/adr`](docs/adr). See the [contributing guide](.github/CONTRIBUTING.md) and [security policy](.github/SECURITY.md).
 
 ## Roadmap
 - [x] Bots and chat

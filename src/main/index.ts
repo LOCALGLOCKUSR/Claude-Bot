@@ -1,15 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { APP_NAME } from '../shared/config'
 import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, themeSchema } from '../shared/schema'
 import type { ChatEvent, Settings } from '../shared/types'
 import { createChatService } from './chat'
+import { downloadClaude, writeLoginScript } from './claudeInstall'
 import { openStore, type Store } from './db'
 import { createApiProvider } from './providers/api'
-import { claudeStatus, createCliProvider } from './providers/cli'
+import { claudeStatus, createCliProvider, findClaude } from './providers/cli'
 import { createFakeProvider } from './providers/fake'
+import { createUpdater } from './updater'
 
 let window: BrowserWindow | null = null
 
@@ -37,7 +39,12 @@ function register(store: Store): void {
     const stored = store.getSetting('apiKey')
     return stored ? safeStorage.decryptString(Buffer.from(stored, 'base64')) : null
   }
-  const cli = createCliProvider({ cwd })
+  const claudePath = () => findClaude(process.env, process.platform, store.getSetting('claudePath') || undefined)
+  // A copy installed in a chosen folder must not update itself into the user profile.
+  const cli = createCliProvider({
+    cwd, binary: claudePath,
+    env: (binary): NodeJS.ProcessEnv => (binary === store.getSetting('claudePath') ? { DISABLE_AUTOUPDATER: '1' } : {}),
+  })
   const api = createApiProvider(apiKey)
   const fake = !app.isPackaged && process.env.CLAUDE_BOT_FAKE ? createFakeProvider('Voici une réponse de démonstration.', 60) : null
   const settings = (): Settings => ({
@@ -107,7 +114,40 @@ function register(store: Store): void {
     store.setSetting('apiKey', key ? safeStorage.encryptString(key).toString('base64') : '')
     return settings()
   })
-  handle('claude:status', [], claudeStatus)
+  handle('claude:status', [], () => claudeStatus(claudePath()))
+
+  let installing = false
+  handle('claude:install', [], async () => {
+    if (process.platform !== 'win32') throw new Error('Installation automatique disponible sur Windows uniquement')
+    if (installing) return false
+    const { filePaths } = await dialog.showOpenDialog(window!, {
+      title: 'Où installer Claude Code ? (environ 300 Mo)', buttonLabel: 'Installer ici', properties: ['openDirectory', 'createDirectory'],
+    })
+    if (!filePaths[0]) return false
+    installing = true
+    try {
+      const folder = basename(filePaths[0]) === 'ClaudeCode' ? filePaths[0] : join(filePaths[0], 'ClaudeCode')
+      const path = await downloadClaude(folder, {
+        onProgress: (percent) => window?.webContents.send('claude:progress', percent),
+      })
+      store.setSetting('claudePath', path)
+      return true
+    } finally {
+      installing = false
+    }
+  })
+  handle('claude:login', [], async () => {
+    const binary = claudePath()
+    if (!binary || process.platform !== 'win32') throw new Error('Claude Code est introuvable')
+    const failure = await shell.openPath(await writeLoginScript(data, binary))
+    if (failure) throw new Error(failure)
+  })
+
+  const updater = createUpdater((state) => window?.webContents.send('updates:state', state))
+  handle('updates:get', [], updater.get)
+  handle('updates:check', [], updater.check)
+  handle('updates:download', [], updater.download)
+  handle('updates:install', [], updater.install)
 }
 
 if (!app.requestSingleInstanceLock()) app.quit()
