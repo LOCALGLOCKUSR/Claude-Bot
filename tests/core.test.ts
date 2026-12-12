@@ -311,6 +311,15 @@ describe('proposed file changes', () => {
     expect(diffLines('a\nb\n', 'a\nc\n').map((l) => l.kind + l.text)).toEqual([' a', '-b', '+c'])
   })
 
+  it('ignores code fences the model adds inside or around a block', () => {
+    const inside = parseReply(block('s/a.ts', '```ts\nx\n```'))
+    expect(inside).toEqual([{ type: 'change', path: 's/a.ts', content: 'x', complete: true }])
+    const around = parseReply(`Voici :\n\`\`\`\n${block('s/a.ts', 'x')}\n\`\`\`\nFini.`)
+    expect(around.map((s) => (s.type === 'text' ? s.text : s.content))).toEqual(['Voici :', 'x', 'Fini.'])
+    const own = parseReply(`\`\`\`js\n1\n\`\`\`\n${block('s/r.md', '```\ny\n```')}`)
+    expect(own.map((s) => (s.type === 'text' ? s.text : s.content))).toEqual(['```js\n1\n```', '```\ny\n```'])
+  })
+
   it('writes only on request, keeps line endings, and can undo', () => {
     const { root, reply, changes } = setup('manual')
     const id = reply(block('site/src/a.ts', 'un\ntrois'))

@@ -25,7 +25,12 @@ export function useChat(onFinished: () => void) {
 
   const send = useCallback(async (botId: string, conversationId: string, text: string) => {
     setStreams((all) => ({ ...all, [conversationId]: { botId, text: '', busy: true, version: all[conversationId]?.version ?? 0 } }))
-    await window.api.chat.send(conversationId, text)
+    try {
+      await window.api.chat.send(conversationId, text)
+    } catch (e) {
+      // Refused before any event was sent: leave the busy state and say why.
+      setStreams((all) => ({ ...all, [conversationId]: { ...all[conversationId]!, busy: false, error: { code: 'unknown', detail: String((e as Error).message) } } }))
+    }
     // Bump the version so the view reloads and shows the stored user message.
     setStreams((all) => ({ ...all, [conversationId]: { ...all[conversationId]!, version: all[conversationId]!.version + 1 } }))
   }, [])

@@ -29,6 +29,7 @@ export function createApiProvider(getKey: () => string | null, client?: (key: st
         )
         stream.on('text', (text) => req.onDelta(text))
         const final = await stream.finalMessage()
+        if (final.stop_reason === 'max_tokens') req.onDelta('\n\n_Réponse coupée : limite de longueur atteinte._')
         return { inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens }
       } catch (error) {
         if (req.signal.aborted) throw new DOMException('Arrêté', 'AbortError')

@@ -73,6 +73,8 @@ export function createCliProvider(options: { cwd: string; binary?: () => string 
         if (violation) return reject(new ProviderError('unknown', 'Claude Code a activé des outils : réponse bloquée'))
         if (!result || result.is_error) {
           const detail = String(result?.result ?? result?.errors?.join(' ') ?? stderr).trim()
+          if (/unknown option/i.test(detail))
+            return reject(new ProviderError('unknown', `Ta version de Claude Code est trop ancienne. Mets-la à jour dans les Réglages. (${detail})`))
           return reject(new ProviderError(classify(detail), detail || 'Claude Code s’est arrêté sans réponse'))
         }
         const u = result.usage ?? {}

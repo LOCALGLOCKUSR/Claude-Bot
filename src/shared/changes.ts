@@ -4,10 +4,20 @@ export const CLOSE = /^<<<FIN>>>\s*$/
 
 export type Segment = { type: 'text'; text: string } | { type: 'change'; path: string; content: string; complete: boolean }
 
+const FENCE_OPEN = /^```[\w+.-]*\s*$/
+const FENCE_END = /^```\s*$/
+
+/** Models often add a code fence inside the block although told not to; it must not end up in the file. */
+function unfence(path: string, lines: string[]): string {
+  const fenced = !/\.mdx?$/i.test(path) && lines.length > 1 && FENCE_OPEN.test(lines[0]!) && FENCE_END.test(lines.at(-1)!)
+  return (fenced ? lines.slice(1, -1) : lines).join('\n')
+}
+
 export function parseReply(reply: string): Segment[] {
   const segments: Segment[] = []
   let text: string[] = []
   let change: { path: string; lines: string[] } | null = null
+  let wrapped = false // a fence was opened around the current block
   const flush = () => {
     if (text.join('\n').trim()) segments.push({ type: 'text', text: text.join('\n') })
     text = []
@@ -15,13 +25,21 @@ export function parseReply(reply: string): Segment[] {
   for (const line of reply.split(/\r?\n/)) {
     if (change) {
       if (CLOSE.test(line)) {
-        segments.push({ type: 'change', path: change.path, content: change.lines.join('\n'), complete: true })
+        segments.push({ type: 'change', path: change.path, content: unfence(change.path, change.lines), complete: true })
         change = null
       } else change.lines.push(line)
       continue
     }
+    if (wrapped && FENCE_END.test(line)) {
+      wrapped = false
+      continue
+    }
+    if (line.trim()) wrapped = false
     const open = OPEN.exec(line)
     if (open) {
+      // Drop a fence written just before the block, and later its closing line.
+      wrapped = text.filter((l) => l.startsWith('```')).length % 2 === 1 && FENCE_OPEN.test(text.at(-1) ?? '')
+      if (wrapped) text.pop()
       flush()
       change = { path: open[1]!.trim(), lines: [] }
     } else text.push(line)
