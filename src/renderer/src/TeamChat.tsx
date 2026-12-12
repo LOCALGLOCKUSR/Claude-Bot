@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_AVATAR } from '../../shared/avatar'
+import { summarize } from '../../shared/changes'
 import type { Bot, Team, TeamConversation, TeamMessage } from '../../shared/types'
 import { Tile } from './AvatarView'
 import { Composer } from './Composer'
-import { ERRORS, Markdown } from './Markdown'
+import { ERRORS } from './Markdown'
+import { Reply } from './Reply'
 import type { TeamsState } from './useTeams'
 
 const DOING = { plan: 'répartit le travail…', work: 'travaille…', final: 'rédige la synthèse…' }
@@ -54,7 +56,7 @@ export function TeamChat({ reads, team, bots, state, onEdit, onSettings }: { rea
             ) : m.kind === 'final' ? (
               <div key={m.id} className="flex items-start gap-3">
                 <Tile avatar={avatarOf(m.botId)} size={32} />
-                <div className="md min-w-0 pt-1 font-serif text-[17px]"><Markdown>{m.content}</Markdown></div>
+                <div className="md min-w-0 pt-1 font-serif text-[17px]"><Reply scope="team" messageId={m.id} content={m.content} /></div>
               </div>
             ) : (
               <details key={m.id} className="card shrink-0 px-4 py-3" open={m.kind === 'plan'}>
@@ -63,7 +65,7 @@ export function TeamChat({ reads, team, bots, state, onEdit, onSettings }: { rea
                   <strong>{m.author}</strong>
                   <span className="text-sm text-mut">{m.kind === 'plan' ? 'a réparti le travail' : 'a rendu son travail'}</span>
                 </summary>
-                <div className="md mt-3 text-sm"><Markdown>{m.content}</Markdown></div>
+                <div className="md mt-3 text-sm"><Reply scope="team" messageId={m.id} content={m.content} /></div>
               </details>
             ),
           )}
@@ -72,7 +74,7 @@ export function TeamChat({ reads, team, bots, state, onEdit, onSettings }: { rea
               <Tile avatar={avatarOf(id)} size={32} mood={live.text ? 'working' : 'thinking'} />
               <div className="min-w-0 pt-1">
                 <div className="text-sm text-mut">{bot(id)?.name} {DOING[live.kind]}</div>
-                {live.text && <div className="whitespace-pre-wrap font-serif">{live.kind === 'work' ? live.text.slice(-300) : live.text}</div>}
+                {live.text && <div className="whitespace-pre-wrap font-serif">{live.kind === 'work' ? summarize(live.text).slice(-300) : summarize(live.text)}</div>}
               </div>
             </div>
           ))}

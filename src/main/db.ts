@@ -19,6 +19,7 @@ const MIGRATIONS = [
      kind TEXT NOT NULL CHECK (kind IN ('user','plan','work','final')), bot_id TEXT, author TEXT NOT NULL,
      content TEXT NOT NULL, created_at INTEGER NOT NULL);`,
   `CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL);`,
+  `CREATE TABLE changes (key TEXT PRIMARY KEY, target TEXT NOT NULL, before TEXT, after_hash TEXT NOT NULL);`,
 ]
 
 type Row = Record<string, any>
@@ -63,6 +64,21 @@ export function openStore(path: string) {
     void db.prepare('UPDATE projects SET data = ? WHERE id = ?').run(JSON.stringify(project), id)
 
   return {
+    /** A bot reply and who wrote the conversation; user messages are never returned. */
+    getReply(scope: 'chat' | 'team', id: string): { content: string; ownerId: string } {
+      const row = db.prepare(scope === 'chat'
+        ? `SELECT m.content, c.bot_id AS owner FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.id = ? AND m.role = 'assistant'`
+        : `SELECT m.content, c.team_id AS owner FROM team_messages m JOIN team_conversations c ON c.id = m.conversation_id WHERE m.id = ? AND m.kind != 'user'`,
+      ).get(id) as Row | undefined
+      if (!row) throw new Error('Réponse introuvable')
+      return { content: row.content, ownerId: row.owner }
+    },
+    getChange(key: string): { target: string; before: string | null; afterHash: string } | undefined {
+      const r = db.prepare('SELECT * FROM changes WHERE key = ?').get(key) as Row | undefined
+      return r && { target: r.target, before: r.before, afterHash: r.after_hash }
+    },
+    saveChange: (key: string, c: { target: string; before: string | null; afterHash: string }) =>
+      void db.prepare('INSERT OR REPLACE INTO changes (key, target, before, after_hash) VALUES (?, ?, ?, ?)').run(key, c.target, c.before, c.afterHash),
     listProjects: (): Project[] => (db.prepare('SELECT * FROM projects ORDER BY created_at').all() as Row[]).map(toProject),
     getProject,
     createProject(input: ProjectInput): Project {
@@ -156,11 +172,13 @@ export function openStore(path: string) {
         .map((r) => ({ id: r.id, role: r.role, content: r.content, createdAt: r.created_at })),
     addMessage(conversationId: string, role: Message['role'], content: string) {
       const now = Date.now()
+      const id = randomUUID()
       db.prepare('INSERT INTO messages (id, conversation_id, role, content, created_at) VALUES (?, ?, ?, ?, ?)')
-        .run(randomUUID(), conversationId, role, content, now)
+        .run(id, conversationId, role, content, now)
       db.prepare(`UPDATE conversations SET updated_at = ?,
         title = CASE WHEN title = 'Nouvelle conversation' AND ? = 'user' THEN ? ELSE title END WHERE id = ?`)
         .run(now, role, content.slice(0, 60), conversationId)
+      return id
     },
 
     getSetting: (key: string): string | undefined =>

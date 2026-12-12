@@ -6,6 +6,7 @@ export const API_MODELS: Record<Model, string> = {
   sonnet: 'claude-sonnet-5-5',
   haiku: 'claude-haiku-5-5',
   opus: 'claude-opus-5-5',
+  fable: 'claude-fable-5-2',
 }
 
 export function createApiProvider(getKey: () => string | null, client?: (key: string) => Anthropic): ModelProvider {
@@ -19,7 +20,8 @@ export function createApiProvider(getKey: () => string | null, client?: (key: st
         const stream = anthropic.messages.stream(
           {
             model: API_MODELS[req.model],
-            max_tokens: 8192,
+            max_tokens: 32_000, // thinking and whole files count towards this
+            ...(req.effort ? { output_config: { effort: req.effort } } : {}),
             system: req.system,
             messages: req.history.map((m) => ({ role: m.role, content: m.content })),
           },

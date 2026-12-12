@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
+import { summarize } from '../../shared/changes'
 import type { Bot, Conversation, Message } from '../../shared/types'
 import { AvatarView, Tile } from './AvatarView'
 import { Composer } from './Composer'
-import { ERRORS, Markdown } from './Markdown'
+import { ModelPicker } from './ModelPicker'
+import { ERRORS } from './Markdown'
+import { Reply } from './Reply'
 import type { ChatState } from './useChat'
 
-interface Props { reads: string; bot: Bot; draft?: string; chat: ChatState; onEdit: () => void; onSettings: () => void; onDuplicated: (copy: Bot) => void }
+interface Props { reads: string; bot: Bot; draft?: string; chat: ChatState; onEdit: () => void; onSettings: () => void; onChanged: () => void; onDuplicated: (copy: Bot) => void }
 
-export function Chat({ reads, bot, draft, chat, onEdit, onSettings, onDuplicated }: Props) {
+export function Chat({ reads, bot, draft, chat, onEdit, onSettings, onChanged, onDuplicated }: Props) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [current, setCurrent] = useState<string>()
   const [messages, setMessages] = useState<Message[]>([])
@@ -58,13 +61,13 @@ export function Chat({ reads, bot, draft, chat, onEdit, onSettings, onDuplicated
           ) : (
             <div key={m.id} className="flex items-start gap-3">
               <Tile avatar={bot.avatar} size={32} />
-              <div className="md min-w-0 pt-1 font-serif text-[17px]"><Markdown>{m.content}</Markdown></div>
+              <div className="md min-w-0 pt-1 font-serif text-[17px]"><Reply scope="chat" messageId={m.id} content={m.content} /></div>
             </div>
           ))}
           {stream?.busy && (
             <div className="flex items-start gap-3">
               <Tile avatar={bot.avatar} size={32} mood={mood} />
-              <div className="min-w-0 pt-1 font-serif text-[17px] whitespace-pre-wrap">{stream.text || <span className="text-mut">{bot.name} réfléchit…</span>}</div>
+              <div className="min-w-0 pt-1 font-serif text-[17px] whitespace-pre-wrap">{summarize(stream.text) || <span className="text-mut">{bot.name} réfléchit…</span>}</div>
             </div>
           )}
           {stream?.error && (
@@ -76,6 +79,11 @@ export function Chat({ reads, bot, draft, chat, onEdit, onSettings, onDuplicated
           )}
           <div ref={end} />
         </div>
+        <ModelPicker value={bot} onChange={async (patch) => {
+          const { id, createdAt: _, inputTokens: __, outputTokens: ___, ...input } = bot
+          await window.api.bots.update(id, { ...input, ...patch })
+          onChanged()
+        }} />
         <Composer placeholder={`Écris à ${bot.name}`} busy={stream?.busy} onSend={(t) => void send(t)}
           onStop={() => current && void window.api.chat.stop(current)} />
       </section>

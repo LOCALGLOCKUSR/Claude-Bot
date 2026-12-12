@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react'
 import { MAX_INSTRUCTIONS } from '../../shared/config'
 import type { Bot, Project, ProjectInput, ProjectPreview, ProjectSource, Team } from '../../shared/types'
 
+const ACCESS = [
+  { id: 'read', label: 'Lecture seule', hint: 'Les bots lisent les fichiers, sans proposer de les écrire.' },
+  { id: 'manual', label: 'Manuel', hint: 'Les bots proposent, tu vois les différences et tu cliques sur « Appliquer ».' },
+  { id: 'auto', label: 'Auto', hint: 'Les changements sont appliqués tout seuls. Pause pour les scripts et les grosses suppressions. Tu peux annuler.' },
+] as const
+
 interface Props { project?: Project; bots: Bot[]; teams: Team[]; onSaved: (project: Project) => void; onClosed: () => void }
 
 export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) {
   const [form, setForm] = useState<ProjectInput>({
-    name: project?.name ?? '', instructions: project?.instructions ?? '', botIds: project?.botIds ?? [], teamIds: project?.teamIds ?? [],
+    name: project?.name ?? '', instructions: project?.instructions ?? '', botIds: project?.botIds ?? [], teamIds: project?.teamIds ?? [], access: project?.access ?? 'read',
   })
   const [preview, setPreview] = useState<ProjectPreview>()
   const [saved, setSaved] = useState(false)
@@ -48,11 +54,20 @@ export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) 
         </div>
         <p className="text-sm text-mut">Cocher une équipe donne accès pendant ses missions. Cocher un bot donne accès dans sa discussion privée.</p>
       </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1">Changements dans les fichiers</legend>
+        {ACCESS.map((a) => (
+          <label key={a.id} className={`card flex cursor-pointer items-start gap-3 p-3 ${form.access === a.id ? 'border-acc' : ''}`}>
+            <input type="radio" name="access" className="mt-1 size-5 accent-[var(--acc)]" checked={form.access === a.id} onChange={() => set({ access: a.id })} />
+            <span><strong>{a.label}</strong><span className="block text-sm text-mut">{a.hint}</span></span>
+          </label>
+        ))}
+      </fieldset>
       <button className="btn-primary" disabled={!form.name.trim()} onClick={() => void save()}>{project ? (saved ? 'Enregistré' : 'Enregistrer') : 'Créer le projet'}</button>
 
       {project && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-serif text-xl">Fichiers (lecture seule)</h2>
+          <h2 className="font-serif text-xl">Fichiers</h2>
           <div className="flex gap-2">
             <button className="btn-soft" onClick={() => void add('folder')}>Ajouter un dossier</button>
             <button className="btn-soft" onClick={() => void add('file')}>Ajouter des fichiers</button>

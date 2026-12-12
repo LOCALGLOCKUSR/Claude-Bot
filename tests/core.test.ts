@@ -7,6 +7,8 @@ import { createChatService, systemPrompt } from '../src/main/chat'
 import { downloadClaude, loginScript } from '../src/main/claudeInstall'
 import { createTeamRunner, parsePlan } from '../src/main/teamRun'
 import { projectContext, readSources } from '../src/main/projects'
+import { createChanges } from '../src/main/changes'
+import { diffLines, parseReply, summarize } from '../src/shared/changes'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
 import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
@@ -269,7 +271,7 @@ describe('projects', () => {
     const provider: ModelProvider = { async send(r) { seen.push({ content: r.history.at(-1)!.content, sessionId: r.sessionId }); r.onSession('s1'); return { inputTokens: 1, outputTokens: 1 } } }
     const store = openStore(':memory:')
     const bot = store.createBot(input)
-    const project = store.createProject({ name: 'Site', instructions: 'Rester simple', botIds: [bot.id], teamIds: [] })
+    const project = store.createProject({ name: 'Site', instructions: 'Rester simple', botIds: [bot.id], teamIds: [], access: 'read' })
     store.setProjectSources(project.id, [{ path: root, kind: 'folder' }])
     const chat = createChatService(store, () => provider, () => {}, (id) => projectContext(store.listProjects().filter((p) => p.botIds.includes(id))))
     const conversation = store.createConversation(bot.id)
@@ -280,5 +282,84 @@ describe('projects', () => {
     expect(seen[1]!.sessionId).toBeNull()
     expect(store.listMessages(conversation.id)[0]!.content).toBe('relis')
     expect(projectContext([])).toBe('')
+  })
+})
+
+describe('proposed file changes', () => {
+  const block = (path: string, content: string) => `<<<FICHIER ${path}>>>\n${content}\n<<<FIN>>>`
+  const setup = (access: 'read' | 'manual' | 'auto') => {
+    const base = mkdtempSync(join(tmpdir(), 'chg-'))
+    const root = join(base, 'site')
+    mkdirSync(join(root, 'src'), { recursive: true })
+    writeFileSync(join(root, 'src', 'a.ts'), 'un\r\ndeux\r\n')
+    writeFileSync(join(root, '.env'), 'X=1')
+    writeFileSync(join(root, 'long.txt'), Array.from({ length: 40 }, (_, i) => `l${i}`).join('\n'))
+    const store = openStore(':memory:')
+    const bot = store.createBot(input)
+    const project = store.createProject({ name: 'Site', instructions: '', botIds: [bot.id], teamIds: [], access })
+    store.setProjectSources(project.id, [{ path: root, kind: 'folder' }])
+    const conversation = store.createConversation(bot.id)
+    const reply = (text: string) => store.addMessage(conversation.id, 'assistant', text)
+    return { base, root, store, reply, changes: createChanges(store), conversation }
+  }
+
+  it('parses blocks and hides file contents while streaming', () => {
+    const reply = `Voici.\n${block('site/a', 'x')}\n<<<FICHIER site/b>>>\npartiel`
+    expect(parseReply(reply).map((s) => (s.type === 'change' ? [s.path, s.complete] : 'text'))).toEqual(['text', ['site/a', true], ['site/b', false]])
+    expect(summarize(reply)).not.toContain('partiel')
+    expect(diffLines('a\nb\n', 'a\nc\n').map((l) => l.kind + l.text)).toEqual([' a', '-b', '+c'])
+  })
+
+  it('writes only on request, keeps line endings, and can undo', () => {
+    const { root, reply, changes } = setup('manual')
+    const id = reply(block('site/src/a.ts', 'un\ntrois'))
+    const [preview] = changes.preview('chat', id)
+    expect(preview).toMatchObject({ status: 'ready', canUndo: false })
+    changes.autoApply('chat', id)
+    expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ndeux\r\n')
+    expect(changes.apply('chat', id, 0, preview!.stamp)[0]).toMatchObject({ status: 'applied', canUndo: true })
+    expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ntrois\r\n')
+    changes.undo('chat', id, 0)
+    expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ndeux\r\n')
+  })
+
+  it('refuses a file that changed after the preview', () => {
+    const { root, reply, changes } = setup('manual')
+    const id = reply(block('site/src/a.ts', 'neuf'))
+    const stamp = changes.preview('chat', id)[0]!.stamp
+    writeFileSync(join(root, 'src', 'a.ts'), 'modifié ailleurs')
+    expect(() => changes.apply('chat', id, 0, stamp)).toThrow('a changé')
+  })
+
+  it('refuses paths outside the project, hidden files and secrets', () => {
+    const { reply, changes } = setup('manual')
+    const paths = ['site/../x', '/etc/passwd', 'autre/x', 'site/.env', 'site/.git/config', 'site/GIT~1/config', 'site/a:b', 'site/nul', 'site/x.exe', 'site/secrets.json', 'site/node_modules/x', 'site/x.', 'site']
+    const previews = changes.preview('chat', reply(paths.map((p) => block(p, 'x')).join('\n')))
+    expect(previews.filter((p) => p.status !== 'refused').map((p) => p.path)).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')('does not write through a link', () => {
+    const { base, root, reply, changes } = setup('auto')
+    mkdirSync(join(base, 'dehors'))
+    symlinkSync(join(base, 'dehors'), join(root, 'lien'))
+    const id = reply(block('site/lien/x.txt', 'x'))
+    changes.autoApply('chat', id)
+    expect(changes.preview('chat', id)[0]!.status).toBe('refused')
+    expect(readdirSync(join(base, 'dehors'))).toEqual([])
+  })
+
+  it('in automatic mode writes safe files and pauses on dangerous ones', () => {
+    const { root, reply, changes } = setup('auto')
+    const id = reply([block('site/docs/n.md', 'note'), block('site/run.bat', 'del x'), block('site/long.txt', 'vide')].join('\n'))
+    changes.autoApply('chat', id)
+    expect(readFileSync(join(root, 'docs', 'n.md'), 'utf8')).toBe('note\n')
+    expect(changes.preview('chat', id).map((p) => [p.status, Boolean(p.pause)])).toEqual([['applied', false], ['ready', true], ['ready', true]])
+  })
+
+  it('writes nothing for read-only projects or user messages', () => {
+    const { reply, changes, store, conversation } = setup('read')
+    expect(changes.preview('chat', reply(block('site/n.md', 'x')))[0]!.status).toBe('refused')
+    const mine = store.addMessage(conversation.id, 'user', block('site/n.md', 'x'))
+    expect(() => changes.preview('chat', mine)).toThrow('introuvable')
   })
 })

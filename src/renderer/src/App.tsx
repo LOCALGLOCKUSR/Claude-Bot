@@ -121,6 +121,7 @@ export function App() {
           <Chat key={bot.id} reads={reads('botIds', bot.id)} bot={bot} draft={route.draft} chat={chat}
             onEdit={() => setRoute({ view: 'form', botId: bot.id })}
             onSettings={() => setRoute({ view: 'settings' })}
+            onChanged={refresh}
             onDuplicated={async (copy) => { await refresh(); setRoute({ view: 'form', botId: copy.id }) }} />
         ) : (
           <Home bots={bots} settings={settings} go={setRoute} onImported={refresh} />

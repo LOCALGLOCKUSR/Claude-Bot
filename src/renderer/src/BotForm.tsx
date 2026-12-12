@@ -1,3 +1,4 @@
+import { ModelPicker } from './ModelPicker'
 import { useState } from 'react'
 import { ACCESSORIES, BODIES, COLORS, DEFAULT_AVATAR, EYES, MOUTHS, type Avatar } from '../../shared/avatar'
 import { MAX_INSTRUCTIONS } from '../../shared/config'
@@ -58,11 +59,7 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone: (saved: Bot | null
           <label className="flex flex-col gap-1">Nom<input className="field" maxLength={40} placeholder="Pixou" value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="flex flex-col gap-1">Rôle<input className="field" maxLength={80} placeholder="Assistant général" value={form.role} onChange={(e) => set({ role: e.target.value })} /></label>
           <label className="flex flex-col gap-1">Instructions<textarea className="field" rows={8} maxLength={MAX_INSTRUCTIONS} placeholder="Direct, répond en français, explique ses choix." value={form.instructions} onChange={(e) => set({ instructions: e.target.value })} /></label>
-          <label className="flex flex-col gap-1">Modèle
-            <select className="field" value={form.model} onChange={(e) => set({ model: e.target.value as BotInput['model'] })}>
-              <option value="sonnet">Équilibré (Sonnet)</option><option value="haiku">Rapide (Haiku)</option><option value="opus">Puissant (Opus)</option>
-            </select>
-          </label>
+          <ModelPicker value={form} onChange={set} />
           <button className="btn-primary" disabled={!parsed.success || saving} onClick={() => void save()}>{bot ? 'Enregistrer' : 'Créer le bot'}</button>
           <button className="btn-soft" onClick={() => onDone(null)}>Annuler</button>
           {bot && <button className="btn text-err" onClick={async () => { if (await window.api.bots.remove(bot.id)) onDone(null) }}>Supprimer ce bot</button>}

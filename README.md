@@ -30,9 +30,16 @@ Pick a manager and up to 6 members, then give the team a mission. The manager sp
 ![A team mission (demo replies)](docs/images/team.png)
 
 ## Projects
-Give a bot or a team a folder or some files to read, plus notes about the project. Access is **read-only**: bots cannot change anything. Files that look like secrets (`.env`, keys, tokens), binaries, `node_modules` and links are left out, and the app lists what will be read. What is read is sent to Claude, so do not add confidential material.
+Give a bot or a team a folder or some files to read, plus notes about the project. Files that look like secrets (`.env`, keys, tokens), binaries, `node_modules` and links are left out, and the app lists what will be read. What is read is sent to Claude, so do not add confidential material.
 
-![A project (demo)](docs/images/project.png)
+Each project has a mode:
+- **Read only**: bots read.
+- **Manual**: bots propose files, you see the difference and click Apply.
+- **Auto**: proposals are written directly, except scripts and large deletions, which wait for you. In a team, only the manager's final answer is applied.
+
+Every applied change can be undone. Bots never run commands. In Auto mode, text inside your files could steer what a bot writes, so use it on folders you trust and keep them under version control.
+
+![Proposed changes (demo)](docs/images/changes.png)
 
 ## Features
 - Avatar editor: 9 original creatures (yes, there is a crab), eyes, mouths, accessories, colors, or random
@@ -40,7 +47,8 @@ Give a bot or a team a folder or some files to read, plus notes about the projec
 - Streaming chat, stop button, conversation history
 - Import and export bots as JSON (no secrets inside)
 - Light and dark themes. The interface is in French for now.
-- Projects: local folders and files, read-only
+- Projects: local folders and files, with read-only, manual or auto changes
+- Model (Sonnet, Haiku, Opus, Fable) and effort per bot
 - Change the app logo: a creature or your own image
 - Teams with a manager, live progress and mission history
 - Chat only: bots have no tools and cannot touch your files
@@ -66,7 +74,8 @@ Design decisions are in [`docs/adr`](docs/adr). See the [contributing guide](.gi
 ## Roadmap
 - [x] Bots and chat
 - [x] Projects with local folders (read-only)
-- [ ] Tools that edit files, with approvals
+- [x] File changes, with approval or automatic
+- [ ] Running commands, with approvals
 - [x] Teams and managers
 - [ ] Connectors and scheduled tasks
 

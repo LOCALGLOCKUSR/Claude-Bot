@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { APP_NAME } from '../shared/config'
-import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, teamInputSchema, themeSchema, logoSchema, projectInputSchema, sourceKindSchema } from '../shared/schema'
+import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, teamInputSchema, themeSchema, logoSchema, projectInputSchema, sourceKindSchema, scopeSchema, indexSchema, stampSchema } from '../shared/schema'
 import type { ChatEvent, Settings, TeamEvent } from '../shared/types'
+import { createChanges } from './changes'
 import { createChatService } from './chat'
 import { downloadClaude, writeLoginScript } from './claudeInstall'
 import { openStore, type Store } from './db'
@@ -49,17 +50,20 @@ function register(store: Store): void {
     env: (binary): NodeJS.ProcessEnv => (binary === store.getSetting('claudePath') ? { DISABLE_AUTOUPDATER: '1' } : {}),
   })
   const api = createApiProvider(apiKey)
-  const fake = !app.isPackaged && process.env.CLAUDE_BOT_FAKE ? createFakeProvider('Voici une réponse de démonstration.', 60) : null
+  const fake = !app.isPackaged && process.env.CLAUDE_BOT_FAKE ? createFakeProvider(process.env.CLAUDE_BOT_FAKE === '1' ? 'Voici une réponse de démonstration.' : process.env.CLAUDE_BOT_FAKE, 60) : null
   const settings = (): Settings => ({
     provider: providerSchema.catch('subscription').parse(store.getSetting('provider')),
     theme: themeSchema.catch('light').parse(store.getSetting('theme')),
     hasApiKey: Boolean(store.getSetting('apiKey')),
   })
   const provider = () => fake ?? (settings().provider === 'api' ? api : cli)
+  const changes = createChanges(store)
   const chat = createChatService(store, provider, (event: ChatEvent) => window?.webContents.send('chat:event', event),
-    (botId) => projectContext(store.listProjects().filter((p) => p.botIds.includes(botId))))
+    (botId) => projectContext(store.listProjects().filter((p) => p.botIds.includes(botId))),
+    (messageId) => changes.autoApply('chat', messageId))
   const teams = createTeamRunner(store, provider, (event: TeamEvent) => window?.webContents.send('teams:event', event),
-    (teamId) => projectContext(store.listProjects().filter((p) => p.teamIds.includes(teamId))))
+    (teamId) => projectContext(store.listProjects().filter((p) => p.teamIds.includes(teamId))),
+    (messageId) => changes.autoApply('team', messageId))
   const logo = createLogo(() => window)
   app.on('browser-window-created', () => setImmediate(logo.apply))
   app.on('before-quit', () => { chat.stopAll(); teams.stopAll() })
@@ -156,6 +160,10 @@ function register(store: Store): void {
     const { contents: _, ...preview } = readSources(store.getProject(id).sources)
     return preview
   })
+
+  handle('changes:preview', [scopeSchema, idSchema], changes.preview)
+  handle('changes:apply', [scopeSchema, idSchema, indexSchema, stampSchema], changes.apply)
+  handle('changes:undo', [scopeSchema, idSchema, indexSchema], changes.undo)
 
   handle('logo:get', [], logo.get)
   handle('logo:set', [logoSchema], (png: string | null) => { logo.set(png ? nativeImage.createFromDataURL(png) : null); return logo.get() })

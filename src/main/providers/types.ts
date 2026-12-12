@@ -1,7 +1,8 @@
-import type { ErrorCode, Message, Model } from '../../shared/types'
+import type { Effort, ErrorCode, Message, Model } from '../../shared/types'
 
 export interface SendRequest {
   model: Model
+  effort?: Effort
   system: string
   /** Previous turns plus the new user message (last). */
   history: Pick<Message, 'role' | 'content'>[]

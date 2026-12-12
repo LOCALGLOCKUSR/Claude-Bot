@@ -15,7 +15,12 @@ Choisis un manager et jusqu'à 6 membres, puis donne une mission à l'équipe. L
 ![Mission d'équipe (réponses de démonstration)](images/team.png)
 
 ## Projets
-Donne à un bot ou à une équipe un dossier ou des fichiers à lire, avec des notes sur le projet. L'accès est en **lecture seule**. Les fichiers qui ressemblent à des secrets, les binaires, `node_modules` et les liens sont ignorés. Ce qui est lu est envoyé à Claude : n'ajoute rien de confidentiel.
+Donne à un bot ou à une équipe un dossier ou des fichiers, avec des notes sur le projet. Les fichiers qui ressemblent à des secrets, les binaires, `node_modules` et les liens sont ignorés. Ce qui est lu est envoyé à Claude : n'ajoute rien de confidentiel.
+
+Trois modes : **lecture seule** ; **manuel** (tu vois les différences et tu appliques) ; **auto** (écrit directement, avec une pause pour les scripts et les grosses suppressions). Chaque changement appliqué peut être annulé. Les bots n'exécutent aucune commande. En mode auto, un texte piégé dans tes fichiers pourrait orienter ce qu'un bot écrit : garde-le pour des dossiers de confiance, de préférence sous git.
+
+## Modèles
+Chaque bot a son modèle (Sonnet, Haiku, Opus, Fable selon ton forfait) et son niveau d'effort.
 
 ## Logo
 Dans les réglages, choisis une créature ou ta propre image.

@@ -21,11 +21,12 @@ export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return copy
 }
 
-export function claudeArgs(model: string, system: string, sessionId: string | null): string[] {
+export function claudeArgs(model: string, system: string, sessionId: string | null, effort?: string): string[] {
   return [
     '-p',
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--model', model,
+    ...(effort ? ['--effort', effort] : []),
     '--system-prompt', system,
     // No tools, no MCP servers, no user hooks or settings, no skills.
     '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--disable-slash-commands',
@@ -48,7 +49,7 @@ export function createCliProvider(options: { cwd: string; binary?: () => string 
       const binary = locate()
       if (!binary) return reject(new ProviderError('claude_missing', 'Claude Code est introuvable'))
       // Arguments are passed as an array, the message goes through stdin: no shell involved.
-      const child = spawn(binary, claudeArgs(req.model, req.system, sessionId), {
+      const child = spawn(binary, claudeArgs(req.model, req.system, sessionId, req.effort), {
         cwd: options.cwd, env: { ...childEnv(process.env), ...options.env?.(binary) }, shell: false, windowsHide: true, signal: req.signal,
       })
       let stderr = ''

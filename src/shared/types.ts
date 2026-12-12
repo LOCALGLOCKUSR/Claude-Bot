@@ -1,9 +1,11 @@
 import type { z } from 'zod'
-import type { botInputSchema, modelSchema, providerSchema, themeSchema } from './schema'
+import type { accessSchema, botInputSchema, effortSchema, modelSchema, providerSchema, themeSchema } from './schema'
 
 export type BotInput = z.infer<typeof botInputSchema>
 export type Model = z.infer<typeof modelSchema>
 export type ProviderKind = z.infer<typeof providerSchema>
+export type Effort = z.infer<typeof effortSchema>
+export type Access = z.infer<typeof accessSchema>
 export type Theme = z.infer<typeof themeSchema>
 
 export interface Bot extends BotInput {
@@ -43,9 +45,25 @@ export type TeamEvent =
   | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
 
 export interface ProjectSource { path: string; kind: 'file' | 'folder' }
-export interface ProjectInput { name: string; instructions: string; botIds: string[]; teamIds: string[] }
+export interface ProjectInput { name: string; instructions: string; botIds: string[]; teamIds: string[]; access: Access }
 export interface Project extends ProjectInput { id: string; sources: ProjectSource[] }
 export interface ProjectPreview { files: string[]; chars: number; skipped: number; truncated: boolean; missing: string[] }
+
+export type ChangeScope = 'chat' | 'team'
+export interface ChangePreview {
+  index: number
+  path: string
+  status: 'ready' | 'applied' | 'refused'
+  reason?: string
+  before: string | null
+  after: string
+  /** Proof of what was on screen: applying is refused if the file changed since. */
+  stamp: string
+  canUndo: boolean
+  /** Set when the automatic mode left this one for the user to decide. */
+  pause?: string
+  risky: boolean
+}
 
 export interface Settings { provider: ProviderKind; theme: Theme; hasApiKey: boolean }
 export interface ClaudeStatus { installed: boolean; loggedIn: boolean; path?: string }
@@ -89,6 +107,11 @@ export interface Api {
     addSources(id: string, kind: ProjectSource['kind']): Promise<Project>
     removeSource(id: string, path: string): Promise<Project>
     preview(id: string): Promise<ProjectPreview>
+  }
+  changes: {
+    preview(scope: ChangeScope, messageId: string): Promise<ChangePreview[]>
+    apply(scope: ChangeScope, messageId: string, index: number, stamp: string): Promise<ChangePreview[]>
+    undo(scope: ChangeScope, messageId: string, index: number): Promise<ChangePreview[]>
   }
   logo: {
     get(): Promise<string | null>
