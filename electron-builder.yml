@@ -1,0 +1,15 @@
+appId: com.localglockusr.claudebot
+productName: Claude Bot
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+win:
+  target: nsis
+  artifactName: ClaudeBot-Setup-${version}.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

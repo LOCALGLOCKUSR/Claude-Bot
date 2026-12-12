@@ -1,0 +1,129 @@
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { createChatService, systemPrompt } from '../src/main/chat'
+import { openStore } from '../src/main/db'
+import { createApiProvider } from '../src/main/providers/api'
+import { childEnv, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
+import { createFakeProvider } from '../src/main/providers/fake'
+import type { ModelProvider } from '../src/main/providers/types'
+import { DEFAULT_AVATAR } from '../src/shared/avatar'
+import { botInputSchema } from '../src/shared/schema'
+import type { BotInput, ChatEvent } from '../src/shared/types'
+
+const input: BotInput = { name: 'Pixou', role: 'Assistant', instructions: 'Sois bref.', model: 'sonnet', avatar: DEFAULT_AVATAR }
+const setup = (provider: ModelProvider) => {
+  const store = openStore(':memory:')
+  const events: ChatEvent[] = []
+  const chat = createChatService(store, () => provider, (e) => events.push(e))
+  const bot = store.createBot(input)
+  return { store, events, chat, bot, conversation: store.createConversation(bot.id) }
+}
+const request = (over: object = {}) => ({
+  model: 'sonnet' as const, system: 's', history: [{ role: 'user' as const, content: 'salut' }], sessionId: null,
+  signal: new AbortController().signal, onDelta: () => {}, onSession: () => {}, ...over,
+})
+
+describe('store', () => {
+  it('creates, updates and deletes bots with their conversations', () => {
+    const { store, bot, conversation } = setup(createFakeProvider())
+    store.addMessage(conversation.id, 'user', 'bonjour')
+    expect(store.updateBot(bot.id, { ...input, name: 'Boulon' }).name).toBe('Boulon')
+    expect(store.listConversations(bot.id)[0]!.title).toBe('bonjour')
+    store.removeBot(bot.id)
+    expect(store.listBots()).toEqual([])
+    expect(store.listMessages(conversation.id)).toEqual([])
+  })
+  it('keeps data between launches and strips unknown fields', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'bot-')), 'a.db')
+    const first = openStore(path)
+    first.createBot({ ...input, apiKey: 'sk-secret' } as BotInput)
+    first.close()
+    const second = openStore(path)
+    expect(second.listBots()).toHaveLength(1)
+    expect(JSON.stringify(second.listBots())).not.toContain('sk-secret')
+  })
+  it('rejects invalid bots', () => {
+    expect(botInputSchema.safeParse({ ...input, name: ' ' }).success).toBe(false)
+    expect(botInputSchema.safeParse({ ...input, avatar: { ...DEFAULT_AVATAR, body: 'crab' } }).success).toBe(false)
+  })
+})
+
+describe('chat', () => {
+  it('streams, stores the answer and counts usage', async () => {
+    const { store, events, chat, bot, conversation } = setup(createFakeProvider('un deux trois'))
+    await chat.send(conversation.id, 'compte')
+    expect(store.listMessages(conversation.id).map((m) => m.content)).toEqual(['compte', 'un deux trois'])
+    expect(events.at(-1)?.type).toBe('done')
+    expect(store.getBot(bot.id).outputTokens).toBe(5)
+  })
+  it('stops on request and keeps the partial answer', async () => {
+    const { store, events, chat, conversation } = setup(createFakeProvider('a b c d e f g h', 20))
+    const pending = chat.send(conversation.id, 'va')
+    await new Promise((r) => setTimeout(r, 70))
+    chat.stop(conversation.id)
+    await pending
+    const answer = store.listMessages(conversation.id)[1]!.content
+    expect(answer.length).toBeGreaterThan(0)
+    expect(answer).not.toContain('h')
+    expect(events.at(-1)?.type).toBe('done')
+  })
+  it('reports errors', async () => {
+    const { events, chat, conversation } = setup(createApiProvider(() => null))
+    await chat.send(conversation.id, 'salut')
+    expect(events.at(-1)).toMatchObject({ type: 'error', code: 'no_api_key' })
+  })
+})
+
+describe('bots have no tools', () => {
+  it('passes restrictive flags to Claude Code', () => {
+    const args = claudeArgs('sonnet', 'sys', null)
+    expect(args[args.indexOf('--tools') + 1]).toBe('')
+    expect(args).toContain('--strict-mcp-config')
+    expect(args[args.indexOf('--setting-sources') + 1]).toBe('')
+    expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+  it('sends no tools field to the API', async () => {
+    let body: Record<string, unknown> = {}
+    const fake = { messages: { stream: (b: Record<string, unknown>) => { body = b; return { on: () => {}, finalMessage: async () => ({ usage: { input_tokens: 1, output_tokens: 1 } }) } } } }
+    await createApiProvider(() => 'sk-test', () => fake as never).send(request())
+    expect(body).not.toHaveProperty('tools')
+    expect(body).not.toHaveProperty('mcp_servers')
+  })
+  it('does not leak an API key from the environment into subscription mode', () => {
+    expect(childEnv({ ANTHROPIC_API_KEY: 'x', PATH: 'p' })).toEqual({ PATH: 'p' })
+  })
+  it('tells the bot it cannot act', () => {
+    expect(systemPrompt({ ...input, id: 'x', createdAt: 0, inputTokens: 0, outputTokens: 0 })).toContain('aucun outil')
+  })
+})
+
+// A stand-in "claude" executable (POSIX shebang, so skipped on Windows).
+describe.skipIf(process.platform === 'win32')('claude process', () => {
+  const script = (tools: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), 'claude-'))
+    const binary = join(dir, 'claude')
+    const lines = [
+      { type: 'system', subtype: 'init', session_id: 'abc', tools },
+      { type: 'stream_event', event: { delta: { type: 'text_delta', text: 'Salut' } } },
+      { type: 'result', is_error: false, usage: { input_tokens: 3, output_tokens: 2 } },
+    ].map((l) => JSON.stringify(l))
+    writeFileSync(binary, `#!/bin/sh\ncat > "${dir}/stdin"\n${lines.map((l) => `echo '${l}'`).join('\n')}\n`)
+    chmodSync(binary, 0o755)
+    return { dir, provider: createCliProvider({ cwd: dir, binary: () => binary }) }
+  }
+  it('parses the stream and sends the message on stdin', async () => {
+    const { dir, provider } = script([])
+    let text = '', session = ''
+    const usage = await provider.send(request({ onDelta: (t: string) => (text += t), onSession: (s: string) => (session = s) }))
+    expect([text, session, usage.outputTokens]).toEqual(['Salut', 'abc', 2])
+    expect(readFileSync(join(dir, 'stdin'), 'utf8')).toBe('salut')
+  })
+  it('blocks the answer if any tool gets enabled', async () => {
+    await expect(script(['Bash']).provider.send(request())).rejects.toThrow('outils')
+  })
+  it('replays history when there is no session', () => {
+    expect(transcriptPrompt([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }])).toContain('Toi : b')
+  })
+})

@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/source-serif-4/500.css';
+
+:root {
+  --bg: #faf9f6; --side: #f1efe9; --card: #ffffff; --line: #e2dfd6; --ink: #22231f;
+  --mut: #62645c; --sel: #e5e2d8; --acc: #1f7a46; --onacc: #ffffff; --err: #a3261b;
+}
+:root[data-theme='dark'] {
+  --bg: #1c1d1a; --side: #151613; --card: #262723; --line: #383a34; --ink: #eeede6;
+  --mut: #a8ab9f; --sel: #30322c; --acc: #57d68d; --onacc: #0a2414; --err: #ff9b8f;
+  color-scheme: dark;
+}
+@theme inline {
+  --color-bg: var(--bg); --color-side: var(--side); --color-card: var(--card); --color-line: var(--line);
+  --color-ink: var(--ink); --color-mut: var(--mut); --color-sel: var(--sel); --color-acc: var(--acc);
+  --color-onacc: var(--onacc); --color-err: var(--err);
+  --font-sans: Inter, system-ui, sans-serif; --font-serif: 'Source Serif 4', Georgia, serif;
+}
+html, body, #root { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 15px; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-default; }
+@utility btn-primary { @apply btn bg-acc text-onacc; }
+@utility btn-soft { @apply btn bg-sel text-ink; }
+@utility card { @apply rounded-2xl border border-line bg-card; }
+@utility field { @apply w-full min-h-11 rounded-xl border border-line bg-card px-3 py-2 text-ink; }
+@layer components {
+  .md p, .md ul, .md ol, .md pre { margin-bottom: 0.6em; }
+  .md ul { list-style: disc; padding-left: 1.4em; }
+  .md ol { list-style: decimal; padding-left: 1.4em; }
+  .md pre { overflow-x: auto; border-radius: 12px; background: var(--side); padding: 12px; font-size: 13px; }
+  .md a { color: var(--acc); text-decoration: underline; }
+}
+@keyframes float { 50% { transform: translateY(-4px); } }
+.float { animation: float 2s steps(4) infinite; }
+.busy { animation: float 0.7s steps(3) infinite; }
+@media (prefers-reduced-motion: reduce) { .float, .busy { animation: none; } }
