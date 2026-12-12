@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Api, ChatEvent } from '../shared/types'
+import type { Api, ChatEvent, TeamEvent } from '../shared/types'
 
 // Minimal bridge: one function per allowed operation, no generic channel access.
 const call = (channel: string) => (...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
@@ -19,6 +19,11 @@ const api: Api = {
     conversations: call('chat:conversations'), messages: call('chat:messages'), start: call('chat:start'),
     send: call('chat:send'), stop: call('chat:stop'),
     onEvent: listen<ChatEvent>('chat:event'),
+  },
+  teams: {
+    list: call('teams:list'), create: call('teams:create'), update: call('teams:update'), remove: call('teams:remove'),
+    conversations: call('teams:conversations'), messages: call('teams:messages'), start: call('teams:start'),
+    send: call('teams:send'), stop: call('teams:stop'), onEvent: listen<TeamEvent>('teams:event'),
   },
   settings: {
     get: call('settings:get'), setProvider: call('settings:provider'), setTheme: call('settings:theme'),

@@ -22,6 +22,13 @@ export const botInputSchema = z.object({
   model: modelSchema,
   avatar: avatarSchema,
 })
+export const teamInputSchema = z
+  .object({
+    name: z.string().trim().min(1).max(40),
+    managerId: z.string().uuid(),
+    memberIds: z.array(z.string().uuid()).min(1).max(6),
+  })
+  .refine((t) => !t.memberIds.includes(t.managerId) && new Set(t.memberIds).size === t.memberIds.length, 'Membres en double')
 export const botExportSchema = z.object({ format: z.literal('claude-bot/v1'), bot: botInputSchema })
 export const idSchema = z.string().uuid()
 export const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE)

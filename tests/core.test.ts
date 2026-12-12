@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createChatService, systemPrompt } from '../src/main/chat'
 import { downloadClaude, loginScript } from '../src/main/claudeInstall'
+import { createTeamRunner, parsePlan } from '../src/main/teamRun'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
 import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
@@ -12,7 +13,7 @@ import { createFakeProvider } from '../src/main/providers/fake'
 import type { ModelProvider } from '../src/main/providers/types'
 import { BODIES, DEFAULT_AVATAR } from '../src/shared/avatar'
 import { botInputSchema } from '../src/shared/schema'
-import type { BotInput, ChatEvent } from '../src/shared/types'
+import type { BotInput, ChatEvent, TeamEvent } from '../src/shared/types'
 
 const input: BotInput = { name: 'Pixou', role: 'Assistant', instructions: 'Sois bref.', model: 'sonnet', avatar: DEFAULT_AVATAR }
 const setup = (provider: ModelProvider) => {
@@ -164,5 +165,71 @@ describe('installing Claude Code', () => {
       expect(rows.length).toBeLessThanOrEqual(16)
       for (const row of rows) expect([0, 16]).toContain(row.length)
     }
+  })
+})
+
+describe('teams', () => {
+  const team = (reply: (system: string, prompt: string) => Promise<string> | string) => {
+    const store = openStore(':memory:')
+    const seen: { system: string; prompt: string }[] = []
+    const events: TeamEvent[] = []
+    const provider: ModelProvider = {
+      async send(req) {
+        seen.push({ system: req.system, prompt: req.history.at(-1)!.content })
+        req.onDelta(await reply(req.system, req.history.at(-1)!.content))
+        if (req.signal.aborted) throw new DOMException('stop', 'AbortError')
+        return { inputTokens: 1, outputTokens: 1 }
+      },
+    }
+    const [boss, a, b] = ['Chef', 'Alpha', 'Beta'].map((name) => store.createBot({ ...input, name }))
+    const { id } = store.createTeam({ name: 'Atelier', managerId: boss!.id, memberIds: [a!.id, b!.id] })
+    const conversation = store.createTeamConversation(id)
+    const runner = createTeamRunner(store, () => provider, (e) => events.push(e))
+    const kinds = () => store.listTeamMessages(conversation.id).map((m) => `${m.kind}:${m.author}`)
+    return { store, seen, events, runner, conversation, kinds, boss: boss!, a: a!, teamId: id }
+  }
+  const planFor = '{"assignments":[{"member":1,"task":"un"},{"member":2,"task":"deux"},{"member":9,"task":"x"}]}'
+
+  it('plans, delegates and summarises', async () => {
+    const t = team((system) => (system.includes('"assignments"') ? planFor : system.includes('rédige la réponse finale') ? 'synthèse' : 'fait'))
+    await t.runner.run(t.conversation.id, 'construis')
+    expect(t.kinds()).toEqual(['user:Toi', 'plan:Chef', 'work:Alpha', 'work:Beta', 'final:Chef'])
+    expect(t.seen.at(-1)!.prompt).toContain('### Beta : deux\nfait')
+    expect(t.events.at(-1)?.type).toBe('done')
+    expect(t.store.getBot(t.boss.id).inputTokens).toBe(2)
+  })
+  it('lets the manager answer alone', async () => {
+    const t = team(() => '{"reply":"Salut !"}')
+    await t.runner.run(t.conversation.id, 'bonjour')
+    expect(t.kinds()).toEqual(['user:Toi', 'final:Chef'])
+    expect(t.seen).toHaveLength(1)
+  })
+  it('keeps going when one member fails', async () => {
+    const t = team((system) => {
+      if (system.includes('"assignments"')) return planFor
+      if (system.startsWith('Tu es Alpha')) throw new Error('429 rate limit')
+      return 'ok'
+    })
+    await t.runner.run(t.conversation.id, 'go')
+    expect(t.kinds().at(-1)).toBe('final:Chef')
+    expect(t.store.listTeamMessages(t.conversation.id).find((m) => m.author === 'Alpha')!.content).toContain('pas pu répondre')
+  })
+  it('stops the whole team', async () => {
+    let t: ReturnType<typeof team>
+    t = team((system) => {
+      if (system.includes('"assignments"')) return planFor
+      t.runner.stop(t.conversation.id)
+      return 'partiel'
+    })
+    await t.runner.run(t.conversation.id, 'go')
+    expect(t.kinds()).not.toContain('final:Chef')
+    expect(t.events.at(-1)?.type).toBe('done')
+  })
+  it('gives team members no extra powers and forgets deleted bots', async () => {
+    const t = team(() => 'x')
+    t.store.removeBot(t.boss.id)
+    expect(t.store.getTeam(t.teamId).managerId).toBe('')
+    await expect(t.runner.run(t.conversation.id, 'go')).rejects.toThrow('incomplète')
+    expect(parsePlan('pas du json', [t.a])).toEqual({ reply: 'pas du json' })
   })
 })

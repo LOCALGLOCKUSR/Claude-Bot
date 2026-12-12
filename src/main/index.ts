@@ -3,14 +3,15 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { APP_NAME } from '../shared/config'
-import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, themeSchema } from '../shared/schema'
-import type { ChatEvent, Settings } from '../shared/types'
+import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, teamInputSchema, themeSchema } from '../shared/schema'
+import type { ChatEvent, Settings, TeamEvent } from '../shared/types'
 import { createChatService } from './chat'
 import { downloadClaude, writeLoginScript } from './claudeInstall'
 import { openStore, type Store } from './db'
 import { createApiProvider } from './providers/api'
 import { claudeStatus, createCliProvider, findClaude } from './providers/cli'
 import { createFakeProvider } from './providers/fake'
+import { createTeamRunner } from './teamRun'
 import { createUpdater } from './updater'
 
 let window: BrowserWindow | null = null
@@ -52,12 +53,10 @@ function register(store: Store): void {
     theme: themeSchema.catch('light').parse(store.getSetting('theme')),
     hasApiKey: Boolean(store.getSetting('apiKey')),
   })
-  const chat = createChatService(
-    store,
-    () => fake ?? (settings().provider === 'api' ? api : cli),
-    (event: ChatEvent) => window?.webContents.send('chat:event', event),
-  )
-  app.on('before-quit', () => chat.stopAll())
+  const provider = () => fake ?? (settings().provider === 'api' ? api : cli)
+  const chat = createChatService(store, provider, (event: ChatEvent) => window?.webContents.send('chat:event', event))
+  const teams = createTeamRunner(store, provider, (event: TeamEvent) => window?.webContents.send('teams:event', event))
+  app.on('before-quit', () => { chat.stopAll(); teams.stopAll() })
 
   // Every argument coming from the renderer is validated here.
   const handle = <A extends z.ZodType[]>(channel: string, schemas: [...A], fn: (...args: any[]) => unknown) =>
@@ -80,6 +79,7 @@ function register(store: Store): void {
     })
     if (response !== 1) return false
     store.listConversations(id).forEach((c) => chat.stop(c.id))
+    teams.stopAll()
     store.removeBot(id)
     return true
   })
@@ -105,6 +105,26 @@ function register(store: Store): void {
   handle('chat:start', [idSchema], (botId) => store.createConversation(botId))
   handle('chat:send', [idSchema, messageSchema], (id, text) => void chat.send(id, text).catch((error) => console.error(error.message)))
   handle('chat:stop', [idSchema], (id) => void chat.stop(id))
+
+  handle('teams:list', [], () => store.listTeams())
+  handle('teams:create', [teamInputSchema], (input) => store.createTeam(input))
+  handle('teams:update', [idSchema, teamInputSchema], (id, input) => store.updateTeam(id, input))
+  handle('teams:remove', [idSchema], async (id) => {
+    const { response } = await dialog.showMessageBox(window!, {
+      type: 'warning', buttons: ['Annuler', 'Supprimer'], cancelId: 0, defaultId: 0,
+      message: `Supprimer l’équipe ${store.getTeam(id).name} ?`, detail: 'Ses missions seront effacées. Les bots sont conservés.',
+    })
+    if (response !== 1) return false
+    store.listTeamConversations(id).forEach((c) => teams.stop(c.id))
+    store.removeTeam(id)
+    return true
+  })
+  handle('teams:conversations', [idSchema], (id) => store.listTeamConversations(id))
+  handle('teams:messages', [idSchema], (id) => store.listTeamMessages(id))
+  handle('teams:start', [idSchema], (id) => store.createTeamConversation(id))
+  handle('teams:send', [idSchema, messageSchema], (id, text) => void teams.run(id, text).catch((error) =>
+    window?.webContents.send('teams:event', { conversationId: id, type: 'error', code: 'unknown', detail: error.message } satisfies TeamEvent)))
+  handle('teams:stop', [idSchema], (id) => void teams.stop(id))
 
   handle('settings:get', [], settings)
   handle('settings:provider', [providerSchema], (p) => { store.setSetting('provider', p); return settings() })

@@ -24,12 +24,18 @@ A Windows desktop app to create little pixel bots, each with its own face, role 
 | --- | --- |
 | ![Bot editor](docs/images/create.png) | ![Chat](docs/images/chat-dark.png) |
 
+## Teams
+Pick a manager and up to 6 members, then give the team a mission. The manager splits the work, members answer (two at a time), and the manager writes the final answer. A mission costs one call per member involved, plus two for the manager.
+
+![A team mission (demo replies)](docs/images/team.png)
+
 ## Features
 - Avatar editor: 9 original creatures (yes, there is a crab), eyes, mouths, accessories, colors, or random
 - Per-bot name, role, instructions and model
 - Streaming chat, stop button, conversation history
 - Import and export bots as JSON (no secrets inside)
 - Light and dark themes. The interface is in French for now.
+- Teams with a manager, live progress and mission history
 - Chat only: bots have no tools and cannot touch your files
 
 ## Install
@@ -53,7 +59,7 @@ Design decisions are in [`docs/adr`](docs/adr). See the [contributing guide](.gi
 ## Roadmap
 - [x] Bots and chat
 - [ ] Projects, repositories and tools with approvals
-- [ ] Teams and managers
+- [x] Teams and managers
 - [ ] Connectors and scheduled tasks
 
 ## License

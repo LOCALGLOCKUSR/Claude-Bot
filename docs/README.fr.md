@@ -9,6 +9,11 @@ Application Windows pour créer des petits bots en pixel, chacun avec sa tête, 
 
 ![Accueil](images/home.png)
 
+## Équipes
+Choisis un manager et jusqu'à 6 membres, puis donne une mission à l'équipe. Le manager répartit le travail, les membres répondent et le manager rédige la synthèse. Une mission coûte un appel par membre sollicité, plus deux pour le manager.
+
+![Mission d'équipe (réponses de démonstration)](images/team.png)
+
 ## Installation
 1. [Télécharge l'installeur](https://github.com/LOCALGLOCKUSR/Claude-Bot/releases/latest/download/ClaudeBot-Setup.exe) et lance-le. Tu choisis le dossier.
 2. Il n'est pas signé : « Informations complémentaires » puis « Exécuter quand même ».

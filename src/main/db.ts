@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { botInputSchema } from '../shared/schema'
-import type { Bot, BotInput, Conversation, Message } from '../shared/types'
+import { botInputSchema, teamInputSchema } from '../shared/schema'
+import type { Bot, BotInput, Conversation, Message, Team, TeamConversation, TeamInput, TeamMessage } from '../shared/types'
 
 // Ordered migrations; never edit a released one, append a new one.
 const MIGRATIONS = [
@@ -12,6 +12,12 @@ const MIGRATIONS = [
    CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
      role TEXT NOT NULL CHECK (role IN ('user','assistant')), content TEXT NOT NULL, created_at INTEGER NOT NULL);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  `CREATE TABLE teams (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL);
+   CREATE TABLE team_conversations (id TEXT PRIMARY KEY, team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+     title TEXT NOT NULL, updated_at INTEGER NOT NULL);
+   CREATE TABLE team_messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES team_conversations(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL CHECK (kind IN ('user','plan','work','final')), bot_id TEXT, author TEXT NOT NULL,
+     content TEXT NOT NULL, created_at INTEGER NOT NULL);`,
 ]
 
 type Row = Record<string, any>
@@ -34,7 +40,57 @@ export function openStore(path: string) {
     return toBot(row)
   }
 
+  // Deleted bots drop out of their teams; an empty managerId means "choose a new manager".
+  const toTeam = (r: Row): Team => {
+    const data = JSON.parse(r.data) as TeamInput
+    const exists = (id: string) => Boolean(db.prepare('SELECT 1 FROM bots WHERE id = ?').get(id))
+    return { id: r.id, name: data.name, managerId: exists(data.managerId) ? data.managerId : '', memberIds: data.memberIds.filter(exists) }
+  }
+  const getTeam = (id: string): Team => {
+    const row = db.prepare('SELECT * FROM teams WHERE id = ?').get(id) as Row | undefined
+    if (!row) throw new Error('Équipe introuvable')
+    return toTeam(row)
+  }
+
   return {
+    listTeams: (): Team[] => (db.prepare('SELECT * FROM teams ORDER BY created_at').all() as Row[]).map(toTeam),
+    getTeam,
+    createTeam(input: TeamInput): Team {
+      const id = randomUUID()
+      db.prepare('INSERT INTO teams (id, data, created_at) VALUES (?, ?, ?)').run(id, JSON.stringify(teamInputSchema.parse(input)), Date.now())
+      return getTeam(id)
+    },
+    updateTeam(id: string, input: TeamInput): Team {
+      db.prepare('UPDATE teams SET data = ? WHERE id = ?').run(JSON.stringify(teamInputSchema.parse(input)), id)
+      return getTeam(id)
+    },
+    removeTeam: (id: string) => void db.prepare('DELETE FROM teams WHERE id = ?').run(id),
+    listTeamConversations: (teamId: string): TeamConversation[] =>
+      (db.prepare('SELECT * FROM team_conversations WHERE team_id = ? ORDER BY updated_at DESC, rowid DESC').all(teamId) as Row[])
+        .map((r) => ({ id: r.id, teamId: r.team_id, title: r.title, updatedAt: r.updated_at })),
+    createTeamConversation(teamId: string): TeamConversation {
+      const c = { id: randomUUID(), teamId, title: 'Nouvelle mission', updatedAt: Date.now() }
+      db.prepare('INSERT INTO team_conversations (id, team_id, title, updated_at) VALUES (?, ?, ?, ?)').run(c.id, teamId, c.title, c.updatedAt)
+      return c
+    },
+    getTeamConversation(id: string) {
+      const r = db.prepare('SELECT * FROM team_conversations WHERE id = ?').get(id) as Row | undefined
+      if (!r) throw new Error('Mission introuvable')
+      return { id: r.id as string, teamId: r.team_id as string }
+    },
+    listTeamMessages: (conversationId: string): TeamMessage[] =>
+      (db.prepare('SELECT * FROM team_messages WHERE conversation_id = ? ORDER BY rowid').all(conversationId) as Row[])
+        .map((r) => ({ id: r.id, kind: r.kind, botId: r.bot_id ?? undefined, author: r.author, content: r.content, createdAt: r.created_at })),
+    addTeamMessage(conversationId: string, message: Omit<TeamMessage, 'id' | 'createdAt'>): TeamMessage {
+      const saved = { ...message, id: randomUUID(), createdAt: Date.now() }
+      db.prepare('INSERT INTO team_messages (id, conversation_id, kind, bot_id, author, content, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(saved.id, conversationId, saved.kind, saved.botId ?? null, saved.author, saved.content, saved.createdAt)
+      db.prepare(`UPDATE team_conversations SET updated_at = ?,
+        title = CASE WHEN title = 'Nouvelle mission' AND ? = 'user' THEN ? ELSE title END WHERE id = ?`)
+        .run(saved.createdAt, saved.kind, saved.content.slice(0, 60), conversationId)
+      return saved
+    },
+
     close: () => db.close(),
     listBots: (): Bot[] => (db.prepare('SELECT * FROM bots ORDER BY created_at').all() as Row[]).map(toBot),
     getBot,

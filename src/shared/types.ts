@@ -29,6 +29,19 @@ export interface UpdateState {
   percent?: number
   detail?: string
 }
+export interface TeamInput { name: string; managerId: string; memberIds: string[] }
+export interface Team extends TeamInput { id: string }
+export interface TeamConversation { id: string; teamId: string; title: string; updatedAt: number }
+export type TeamMessageKind = 'user' | 'plan' | 'work' | 'final'
+export interface TeamMessage { id: string; kind: TeamMessageKind; botId?: string; author: string; content: string; createdAt: number }
+export type TeamEvent =
+  | { conversationId: string; type: 'start'; botId: string; kind: 'plan' | 'work' | 'final' }
+  | { conversationId: string; type: 'delta'; botId: string; text: string }
+  | { conversationId: string; type: 'end'; botId: string }
+  | { conversationId: string; type: 'message'; message: TeamMessage }
+  | { conversationId: string; type: 'done' }
+  | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
+
 export interface Settings { provider: ProviderKind; theme: Theme; hasApiKey: boolean }
 export interface ClaudeStatus { installed: boolean; loggedIn: boolean; path?: string }
 
@@ -49,6 +62,18 @@ export interface Api {
     send(conversationId: string, text: string): Promise<void>
     stop(conversationId: string): Promise<void>
     onEvent(listener: (event: ChatEvent) => void): () => void
+  }
+  teams: {
+    list(): Promise<Team[]>
+    create(input: TeamInput): Promise<Team>
+    update(id: string, input: TeamInput): Promise<Team>
+    remove(id: string): Promise<boolean>
+    conversations(teamId: string): Promise<TeamConversation[]>
+    messages(conversationId: string): Promise<TeamMessage[]>
+    start(teamId: string): Promise<TeamConversation>
+    send(conversationId: string, text: string): Promise<void>
+    stop(conversationId: string): Promise<void>
+    onEvent(listener: (event: TeamEvent) => void): () => void
   }
   settings: {
     get(): Promise<Settings>
