@@ -1,0 +1,13 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Never paste an API key or token.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Windows version and connection mode (plan or API key)

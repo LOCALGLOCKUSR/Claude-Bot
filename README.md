@@ -1,23 +1,54 @@
-# Claude Bot (working name)
+<p align="center"><img src="docs/images/banner.svg" alt="Claude Bot, an unofficial project not affiliated with Anthropic" width="100%"></p>
 
-A Windows desktop app to create pixel-avatar bots and chat with them, using your own Claude plan or API key.
-Independent project, not made or endorsed by Anthropic. [Français](README.fr.md)
+<p align="center">
+  <a href="https://github.com/LOCALGLOCKUSR/Claude-Bot/actions/workflows/build.yml"><img src="https://github.com/LOCALGLOCKUSR/Claude-Bot/actions/workflows/build.yml/badge.svg" alt="build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4ADE80" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-67D8EF" alt="Windows">
+  <img src="https://img.shields.io/badge/status-beta-FFB066" alt="beta">
+</p>
 
-**Status: early V1.** Chat only: bots have no tools and cannot touch your files.
+<p align="center"><b>English</b> · <a href="README.fr.md">Français</a></p>
+
+> [!IMPORTANT]
+> **Unofficial project.** Claude Bot is not made, endorsed or supported by Anthropic, and has no affiliation with it. "Claude" and "Claude Code" are trademarks of Anthropic.
+
+A Windows desktop app to create little pixel bots, each with its own face, role and instructions, and chat with them using your own Claude plan or API key.
+
+![Home screen](docs/images/home.png)
+
+| Build your bot | Chat (dark theme, demo reply) |
+| --- | --- |
+| ![Bot editor](docs/images/create.png) | ![Chat](docs/images/chat-dark.png) |
+
+## Features
+- Avatar editor: body, eyes, mouth, accessory, color, or random
+- Per-bot name, role, instructions and model
+- Streaming chat, stop button, conversation history
+- Import and export bots as JSON (no secrets inside)
+- Light and dark themes. The interface is in French for now.
+- Chat only: bots have no tools and cannot touch your files
 
 ## Install
-Download `ClaudeBot-Setup-*.exe` from the build artifacts (Actions tab) and run it.
-The installer is unsigned, so Windows SmartScreen will warn you ("More info" then "Run anyway").
+1. Download `ClaudeBot-Setup-*.exe` from [Releases](https://github.com/LOCALGLOCKUSR/Claude-Bot/releases).
+2. Run it. The installer is unsigned, so SmartScreen warns you: **More info**, then **Run anyway**.
+
+This is an early beta that has not yet been tested on a real Windows machine. [Reports are welcome](https://github.com/LOCALGLOCKUSR/Claude-Bot/issues).
 
 ## Connect
-- **Claude plan:** install [Claude Code](https://code.claude.com/docs/en/setup) with the native installer, run `claude`, then `/login`. The app drives your own unmodified `claude` binary and never reads your credentials. For your personal use only.
-- **API key:** paste it in Settings. It is encrypted with the OS keystore.
+- **Your Claude plan:** install [Claude Code](https://code.claude.com/docs/en/setup) with the native installer, run `claude`, then `/login`. The app runs your own unmodified `claude` binary and never reads your credentials. One person per install; do not share a plan.
+- **API key:** paste it in Settings. It is encrypted with the OS keystore and usage is billed by Anthropic.
+
+You are responsible for following [Anthropic's terms](https://code.claude.com/docs/en/legal-and-compliance) with your own account.
 
 ## Develop
-`npm ci`, then `npm run dev`, `npm test`, `npm run dist`. Node 22.13+.
+Node 22.13+. `npm ci`, then `npm run dev`, `npm test`, `npm run dist`.
+Design decisions are in [`docs/adr`](docs/adr). See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
 
 ## Roadmap
-1. Bots and chat (this version)
-2. Projects, repositories and tools with approvals
-3. Teams and managers
-4. Connectors and scheduled tasks
+- [x] Bots and chat
+- [ ] Projects, repositories and tools with approvals
+- [ ] Teams and managers
+- [ ] Connectors and scheduled tasks
+
+## License
+[MIT](LICENSE)

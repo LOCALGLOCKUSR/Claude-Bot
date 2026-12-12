@@ -46,6 +46,7 @@ export function SettingsView({ settings, onChange }: { settings: Settings; onCha
       <select className="field w-60" aria-label="Thème" value={settings.theme} onChange={async (e) => onChange(await window.api.settings.setTheme(e.target.value as Theme))}>
         <option value="light">Clair</option><option value="dark">Sombre</option>
       </select>
+      <p className="mt-4 text-sm text-mut">Projet open source non officiel, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</p>
     </div>
   )
 }
