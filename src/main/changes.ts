@@ -37,7 +37,7 @@ export function resolveTarget(projects: Project[], shown: string): { path: strin
   if (!matches.length) refuse('Ce fichier n’est dans aucun projet que ce bot peut modifier')
   if (new Set(matches.map((m) => m.source.path)).size > 1) refuse('Deux dossiers de projet portent ce nom')
   const { project, source } = matches[0]!
-  if (source.repo) refuse('Une copie de dépôt GitHub est en lecture seule')
+  if (source.repo || source.claude) refuse('Cette copie (GitHub ou projet Claude) est en lecture seule')
 
   const root = statOf(source.path) ?? refuse('Le dossier du projet est introuvable')
   if (root.isSymbolicLink()) refuse('Les liens ne sont pas suivis')

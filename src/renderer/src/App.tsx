@@ -5,6 +5,7 @@ import { Tile } from './AvatarView'
 import { BotForm } from './BotForm'
 import { Chat } from './Chat'
 import { Home } from './Home'
+import { ImportProjects } from './ImportProjects'
 import { ProjectView } from './ProjectView'
 import { SettingsView } from './SettingsView'
 import { TeamChat } from './TeamChat'
@@ -21,6 +22,7 @@ export type Route =
   | { view: 'teamForm'; teamId?: string }
   | { view: 'team'; teamId: string }
   | { view: 'project'; projectId?: string }
+  | { view: 'import' }
 
 export function App() {
   const [route, setRoute] = useState<Route>({ view: 'home' })
@@ -81,6 +83,8 @@ export function App() {
           <button key={p.id} onClick={() => setRoute({ view: 'project', projectId: p.id })}
             className={`min-h-11 cursor-pointer truncate rounded-xl px-3 text-left font-semibold ${project?.id === p.id ? 'bg-sel' : ''}`}>{p.name}</button>
         ))}
+        <button onClick={() => setRoute({ view: 'import' })}
+          className={`min-h-9 cursor-pointer rounded-xl px-3 text-left text-sm text-mut ${route.view === 'import' ? 'bg-sel' : ''}`}>Importer de Claude…</button>
         <div className="px-2 pt-3 pb-1 text-xs text-mut">Tes bots</div>
           {bots.map((b) => (
             <button key={b.id} onClick={() => setRoute({ view: 'chat', botId: b.id })}
@@ -99,6 +103,8 @@ export function App() {
       <main className="min-w-0 flex-1 overflow-y-auto">
         {!settings ? null : route.view === 'settings' ? (
           <SettingsView settings={settings} onChange={setSettings} updates={updates} logo={logo} onLogo={setLogo} />
+        ) : route.view === 'import' ? (
+          <ImportProjects onDone={() => void reloadProjects()} />
         ) : route.view === 'project' ? (
           <ProjectView key={route.projectId ?? 'new'} project={project} bots={bots} teams={teams.teams}
             onSaved={async (saved) => { await reloadProjects(); setRoute({ view: 'project', projectId: saved.id }) }}

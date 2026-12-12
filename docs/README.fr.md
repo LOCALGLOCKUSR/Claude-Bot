@@ -19,6 +19,8 @@ Donne à un bot ou à une équipe un dossier ou des fichiers, avec des notes sur
 
 On peut aussi importer un **dépôt GitHub public** (`proprietaire/nom`) : copie locale en lecture seule, actualisée à la demande.
 
+**Projets de ton compte Claude :** pas d'accès direct, l'application les importe depuis l'export de données de claude.ai (Paramètres → Confidentialité → Exporter les données). Seuls les fichiers de projets du ZIP sont ouverts. Copies en lecture seule ; refais un export pour actualiser.
+
 Trois modes : **lecture seule** ; **manuel** (tu vois les différences et tu appliques) ; **auto** (écrit directement, avec une pause pour les scripts et les grosses suppressions). Chaque changement appliqué peut être annulé. Les bots n'exécutent aucune commande. En mode auto, un texte piégé dans tes fichiers pourrait orienter ce qu'un bot écrit : garde-le pour des dossiers de confiance, de préférence sous git.
 
 ## Modèles

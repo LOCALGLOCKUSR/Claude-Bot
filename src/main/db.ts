@@ -82,14 +82,15 @@ export function openStore(path: string) {
       void db.prepare('INSERT OR REPLACE INTO changes (key, target, before, after_hash) VALUES (?, ?, ?, ?)').run(key, c.target, c.before, c.afterHash),
     listProjects: (): Project[] => (db.prepare('SELECT * FROM projects ORDER BY created_at').all() as Row[]).map(toProject),
     getProject,
-    createProject(input: ProjectInput): Project {
+    createProject(input: ProjectInput, claudeId?: string): Project {
       const id = randomUUID()
       db.prepare('INSERT INTO projects (id, data, created_at) VALUES (?, ?, ?)')
-        .run(id, JSON.stringify({ ...projectInputSchema.parse(input), sources: [] }), Date.now())
+        .run(id, JSON.stringify({ ...projectInputSchema.parse(input), sources: [], claudeId }), Date.now())
       return getProject(id)
     },
     updateProject(id: string, input: ProjectInput): Project {
-      writeProject(id, { ...projectInputSchema.parse(input), sources: getProject(id).sources })
+      const { sources, claudeId } = getProject(id)
+      writeProject(id, { ...projectInputSchema.parse(input), sources, claudeId })
       return getProject(id)
     },
     setProjectSources(id: string, sources: ProjectSource[]): Project {

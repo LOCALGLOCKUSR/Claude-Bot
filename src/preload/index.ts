@@ -27,7 +27,7 @@ const api: Api = {
   },
   projects: {
     list: call('projects:list'), create: call('projects:create'), update: call('projects:update'), remove: call('projects:remove'),
-    addSources: call('projects:addSources'), removeSource: call('projects:removeSource'), preview: call('projects:preview'), addRepo: call('projects:addRepo'),
+    addSources: call('projects:addSources'), removeSource: call('projects:removeSource'), preview: call('projects:preview'), addRepo: call('projects:addRepo'), importFromClaude: call('projects:importFromClaude'),
   },
   changes: { preview: call('changes:preview'), apply: call('changes:apply'), undo: call('changes:undo') },
   logo: { get: call('logo:get'), set: call('logo:set'), pick: call('logo:pick') },

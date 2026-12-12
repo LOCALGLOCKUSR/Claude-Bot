@@ -7,6 +7,7 @@ import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchem
 import type { ChatEvent, Settings, TeamEvent } from '../shared/types'
 import { createChanges } from './changes'
 import { createChatService } from './chat'
+import { importProjects, readExport } from './claudeImport'
 import { downloadClaude, writeLoginScript } from './claudeInstall'
 import { openStore, type Store } from './db'
 import { createApiProvider } from './providers/api'
@@ -159,13 +160,21 @@ function register(store: Store): void {
   handle('projects:removeSource', [idSchema, z.string().max(1000)], (id, path: string) => {
     const sources = store.getProject(id).sources
     const source = sources.find((s) => s.path === path)
-    if (source?.repo) rmSync(source.path, { recursive: true, force: true }) // our own copy
+    if (source?.repo || source?.claude) rmSync(source.path, { recursive: true, force: true }) // our own copy
     return store.setProjectSources(id, sources.filter((s) => s !== source))
   })
   handle('projects:addRepo', [idSchema, z.string().max(200)], async (id, input: string) => {
     store.getProject(id)
     const { path, repo } = await downloadRepo(input, join(data, 'repos', id))
     return store.setProjectSources(id, [...store.getProject(id).sources.filter((s) => s.path !== path), { path, kind: 'folder', repo }])
+  })
+
+  handle('projects:importFromClaude', [], async () => {
+    const { filePaths } = await dialog.showOpenDialog(window!, {
+      title: 'Choisis l’export de données de ton compte Claude',
+      properties: ['openFile', 'multiSelections'], filters: [{ name: 'Export Claude', extensions: ['zip', 'json'] }],
+    })
+    return filePaths.length ? importProjects(store, readExport(filePaths), join(data, 'repos')) : 0
   })
 
   const confirmDelete = async (message: string) =>

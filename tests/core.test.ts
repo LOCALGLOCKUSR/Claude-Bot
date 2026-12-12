@@ -7,9 +7,11 @@ import { createChatService, systemPrompt } from '../src/main/chat'
 import { downloadClaude, loginScript } from '../src/main/claudeInstall'
 import { createTeamRunner, parsePlan } from '../src/main/teamRun'
 import { projectContext, readSources } from '../src/main/projects'
-import { createChanges } from '../src/main/changes'
+import { createChanges, resolveTarget } from '../src/main/changes'
 import { diffLines, parseReply, summarize } from '../src/shared/changes'
+import { importProjects, readExport, safeName } from '../src/main/claudeImport'
 import { downloadRepo, parseRepo } from '../src/main/github'
+import { deflateRawSync } from 'node:zlib'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
 import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
@@ -395,5 +397,48 @@ describe('GitHub repositories', () => {
     expect(repo).toBe('me/demo')
     expect(readSources([{ path, kind: 'folder' }]).files).toEqual(['demo/src/a b.ts'])
     expect(urls.slice(1)).toEqual(['https://raw.githubusercontent.com/me/demo/HEAD/src/a%20b.ts'])
+  })
+})
+
+describe('Claude data export', () => {
+  /** Builds a real ZIP with deflated entries. */
+  const zip = (files: Record<string, string>) => {
+    const locals: Buffer[] = [], central: Buffer[] = []
+    let offset = 0
+    for (const [name, text] of Object.entries(files)) {
+      const n = Buffer.from(name), data = deflateRawSync(Buffer.from(text))
+      const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(8, 8); local.writeUInt32LE(data.length, 18); local.writeUInt16LE(n.length, 26)
+      const entry = Buffer.alloc(46); entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt16LE(8, 10); entry.writeUInt32LE(data.length, 20); entry.writeUInt16LE(n.length, 28); entry.writeUInt32LE(offset, 42)
+      locals.push(local, n, data); central.push(entry, n); offset += 30 + n.length + data.length
+    }
+    const directory = Buffer.concat(central)
+    const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(offset, 16)
+    const path = join(mkdtempSync(join(tmpdir(), 'exp-')), 'data.zip')
+    writeFileSync(path, Buffer.concat([...locals, directory, end]))
+    return path
+  }
+  const project = { uuid: 'u1', name: 'Mon boulot', description: 'Desc', prompt_template: 'Sois bref', docs: [{ filename: '../../evil', content: 'x' }, { filename: 'notes.md', content: 'un' }, { filename: 'Notes.md', content: 'deux' }] }
+
+  it('reads only project files, from both layouts', () => {
+    const path = zip({ 'conversations.json': 'PAS DU JSON PRIVÉ', 'projects/u1.json': JSON.stringify(project), 'projects.json': JSON.stringify([{ uuid: 'u2', name: 'Exemple', is_starter_project: true, docs: [] }]) })
+    expect(readExport([path]).map((p) => p.name)).toEqual(['Mon boulot'])
+    expect(() => readExport([zip({ 'users.json': '[]' })])).toThrow('Aucun projet')
+    expect(safeName('..', 'x')).toBe('x')
+  })
+
+  it('imports read-only copies and keeps access when imported again', () => {
+    const store = openStore(':memory:')
+    const bot = store.createBot(input)
+    const folder = mkdtempSync(join(tmpdir(), 'imp-'))
+    importProjects(store, [project], folder)
+    const [first] = store.listProjects()
+    expect(first).toMatchObject({ name: 'Mon boulot', access: 'read', botIds: [], claudeId: 'u1', instructions: 'Desc\n\nSois bref' })
+    store.updateProject(first!.id, { ...first!, botIds: [bot.id], access: 'auto' })
+    importProjects(store, [{ ...project, docs: [{ filename: 'neuf.md', content: 'n' }] }], folder)
+    const projects = store.listProjects()
+    expect(projects).toHaveLength(1)
+    expect(projects[0]).toMatchObject({ botIds: [bot.id], access: 'auto', claudeId: 'u1' })
+    expect(readSources(projects[0]!.sources).files).toEqual(['Mon boulot/neuf.md'])
+    expect(() => resolveTarget(projects, 'Mon boulot/neuf.md')).toThrow('lecture seule')
   })
 })

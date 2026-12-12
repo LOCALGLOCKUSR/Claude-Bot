@@ -44,10 +44,10 @@ export type TeamEvent =
   | { conversationId: string; type: 'done' }
   | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
 
-/** `repo` marks a local copy of a GitHub repository: read-only. */
-export interface ProjectSource { path: string; kind: 'file' | 'folder'; repo?: string }
+/** `repo` (GitHub) and `claude` (data export) mark copies kept by the app: read-only. */
+export interface ProjectSource { path: string; kind: 'file' | 'folder'; repo?: string; claude?: boolean }
 export interface ProjectInput { name: string; instructions: string; botIds: string[]; teamIds: string[]; access: Access }
-export interface Project extends ProjectInput { id: string; sources: ProjectSource[] }
+export interface Project extends ProjectInput { id: string; sources: ProjectSource[]; claudeId?: string }
 export interface ProjectPreview { files: string[]; chars: number; skipped: number; truncated: boolean; missing: string[] }
 
 export type ChangeScope = 'chat' | 'team'
@@ -112,6 +112,8 @@ export interface Api {
     preview(id: string): Promise<ProjectPreview>
     /** Downloads (or downloads again) a public GitHub repository. */
     addRepo(id: string, repo: string): Promise<Project>
+    /** Asks for the data export of the Claude account. Returns the number of projects, 0 if cancelled. */
+    importFromClaude(): Promise<number>
   }
   changes: {
     preview(scope: ChangeScope, messageId: string): Promise<ChangePreview[]>

@@ -93,7 +93,7 @@ export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) 
           {repoError && <p role="alert" className="text-sm text-err">{repoError}</p>}
           {project.sources.map((s) => (
             <div key={s.path} className="card flex items-center justify-between gap-3 px-4 py-2">
-              <span className="min-w-0 truncate" title={s.path}>{s.repo ? `GitHub : ${s.repo} (copie, lecture seule)` : `${s.kind === 'folder' ? 'Dossier' : 'Fichier'} : ${s.path}`}</span>
+              <span className="min-w-0 truncate" title={s.path}>{s.claude ? 'Documents du projet Claude (copie, lecture seule)' : s.repo ? `GitHub : ${s.repo} (copie, lecture seule)` : `${s.kind === 'folder' ? 'Dossier' : 'Fichier'} : ${s.path}`}</span>
               {s.repo && <button className="btn-soft ml-auto shrink-0" disabled={importing} onClick={() => void addRepo(s.repo!)}>Actualiser</button>}
               <button className="btn-soft shrink-0" onClick={async () => onSaved(await window.api.projects.removeSource(project.id, s.path))}>Retirer</button>
             </div>

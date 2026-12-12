@@ -34,6 +34,8 @@ Give a bot or a team a folder or some files to read, plus notes about the projec
 
 You can also import a **public GitHub repository** (`owner/name`): the app keeps a local read-only copy, refreshed on request, up to about 600 kB of text.
 
+**Projects from your Claude account:** there is no direct access, so the app imports them from your claude.ai data export (Settings → Privacy → Export data). Only project files in the ZIP are opened. The copies are read-only; export again to refresh.
+
 Each project has a mode:
 - **Read only**: bots read.
 - **Manual**: bots propose files, you see the difference and click Apply.
