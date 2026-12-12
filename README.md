@@ -29,12 +29,19 @@ Pick a manager and up to 6 members, then give the team a mission. The manager sp
 
 ![A team mission (demo replies)](docs/images/team.png)
 
+## Projects
+Give a bot or a team a folder or some files to read, plus notes about the project. Access is **read-only**: bots cannot change anything. Files that look like secrets (`.env`, keys, tokens), binaries, `node_modules` and links are left out, and the app lists what will be read. What is read is sent to Claude, so do not add confidential material.
+
+![A project (demo)](docs/images/project.png)
+
 ## Features
 - Avatar editor: 9 original creatures (yes, there is a crab), eyes, mouths, accessories, colors, or random
 - Per-bot name, role, instructions and model
 - Streaming chat, stop button, conversation history
 - Import and export bots as JSON (no secrets inside)
 - Light and dark themes. The interface is in French for now.
+- Projects: local folders and files, read-only
+- Change the app logo: a creature or your own image
 - Teams with a manager, live progress and mission history
 - Chat only: bots have no tools and cannot touch your files
 
@@ -58,7 +65,8 @@ Design decisions are in [`docs/adr`](docs/adr). See the [contributing guide](.gi
 
 ## Roadmap
 - [x] Bots and chat
-- [ ] Projects, repositories and tools with approvals
+- [x] Projects with local folders (read-only)
+- [ ] Tools that edit files, with approvals
 - [x] Teams and managers
 - [ ] Connectors and scheduled tasks
 

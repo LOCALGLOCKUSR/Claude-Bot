@@ -25,6 +25,11 @@ const api: Api = {
     conversations: call('teams:conversations'), messages: call('teams:messages'), start: call('teams:start'),
     send: call('teams:send'), stop: call('teams:stop'), onEvent: listen<TeamEvent>('teams:event'),
   },
+  projects: {
+    list: call('projects:list'), create: call('projects:create'), update: call('projects:update'), remove: call('projects:remove'),
+    addSources: call('projects:addSources'), removeSource: call('projects:removeSource'), preview: call('projects:preview'),
+  },
+  logo: { get: call('logo:get'), set: call('logo:set'), pick: call('logo:pick') },
   settings: {
     get: call('settings:get'), setProvider: call('settings:provider'), setTheme: call('settings:theme'),
     setApiKey: call('settings:apiKey'), claudeStatus: call('claude:status'),

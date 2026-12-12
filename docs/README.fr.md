@@ -14,6 +14,12 @@ Choisis un manager et jusqu'à 6 membres, puis donne une mission à l'équipe. L
 
 ![Mission d'équipe (réponses de démonstration)](images/team.png)
 
+## Projets
+Donne à un bot ou à une équipe un dossier ou des fichiers à lire, avec des notes sur le projet. L'accès est en **lecture seule**. Les fichiers qui ressemblent à des secrets, les binaires, `node_modules` et les liens sont ignorés. Ce qui est lu est envoyé à Claude : n'ajoute rien de confidentiel.
+
+## Logo
+Dans les réglages, choisis une créature ou ta propre image.
+
 ## Installation
 1. [Télécharge l'installeur](https://github.com/LOCALGLOCKUSR/Claude-Bot/releases/latest/download/ClaudeBot-Setup.exe) et lance-le. Tu choisis le dossier.
 2. Il n'est pas signé : « Informations complémentaires » puis « Exécuter quand même ».

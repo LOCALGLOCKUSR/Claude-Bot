@@ -1,9 +1,9 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { APP_NAME } from '../shared/config'
-import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, teamInputSchema, themeSchema } from '../shared/schema'
+import { botExportSchema, botInputSchema, idSchema, messageSchema, providerSchema, teamInputSchema, themeSchema, logoSchema, projectInputSchema, sourceKindSchema } from '../shared/schema'
 import type { ChatEvent, Settings, TeamEvent } from '../shared/types'
 import { createChatService } from './chat'
 import { downloadClaude, writeLoginScript } from './claudeInstall'
@@ -11,6 +11,8 @@ import { openStore, type Store } from './db'
 import { createApiProvider } from './providers/api'
 import { claudeStatus, createCliProvider, findClaude } from './providers/cli'
 import { createFakeProvider } from './providers/fake'
+import { createLogo } from './logo'
+import { projectContext, readSources } from './projects'
 import { createTeamRunner } from './teamRun'
 import { createUpdater } from './updater'
 
@@ -54,8 +56,12 @@ function register(store: Store): void {
     hasApiKey: Boolean(store.getSetting('apiKey')),
   })
   const provider = () => fake ?? (settings().provider === 'api' ? api : cli)
-  const chat = createChatService(store, provider, (event: ChatEvent) => window?.webContents.send('chat:event', event))
-  const teams = createTeamRunner(store, provider, (event: TeamEvent) => window?.webContents.send('teams:event', event))
+  const chat = createChatService(store, provider, (event: ChatEvent) => window?.webContents.send('chat:event', event),
+    (botId) => projectContext(store.listProjects().filter((p) => p.botIds.includes(botId))))
+  const teams = createTeamRunner(store, provider, (event: TeamEvent) => window?.webContents.send('teams:event', event),
+    (teamId) => projectContext(store.listProjects().filter((p) => p.teamIds.includes(teamId))))
+  const logo = createLogo(() => window)
+  app.on('browser-window-created', () => setImmediate(logo.apply))
   app.on('before-quit', () => { chat.stopAll(); teams.stopAll() })
 
   // Every argument coming from the renderer is validated here.
@@ -125,6 +131,41 @@ function register(store: Store): void {
   handle('teams:send', [idSchema, messageSchema], (id, text) => void teams.run(id, text).catch((error) =>
     window?.webContents.send('teams:event', { conversationId: id, type: 'error', code: 'unknown', detail: error.message } satisfies TeamEvent)))
   handle('teams:stop', [idSchema], (id) => void teams.stop(id))
+
+  handle('projects:list', [], () => store.listProjects())
+  handle('projects:create', [projectInputSchema], (input) => store.createProject(input))
+  handle('projects:update', [idSchema, projectInputSchema], (id, input) => store.updateProject(id, input))
+  handle('projects:remove', [idSchema], async (id) => {
+    const { response } = await dialog.showMessageBox(window!, {
+      type: 'warning', buttons: ['Annuler', 'Supprimer'], cancelId: 0, defaultId: 0,
+      message: `Supprimer le projet ${store.getProject(id).name} ?`, detail: 'Tes fichiers ne sont pas touchés.',
+    })
+    if (response !== 1) return false
+    store.removeProject(id)
+    return true
+  })
+  handle('projects:addSources', [idSchema, sourceKindSchema], async (id, kind: 'file' | 'folder') => {
+    const { filePaths } = await dialog.showOpenDialog(window!, {
+      properties: [kind === 'folder' ? 'openDirectory' : 'openFile', 'multiSelections'],
+    })
+    return store.setProjectSources(id, [...store.getProject(id).sources, ...filePaths.map((path) => ({ path, kind }))])
+  })
+  handle('projects:removeSource', [idSchema, z.string().max(1000)], (id, path) =>
+    store.setProjectSources(id, store.getProject(id).sources.filter((s) => s.path !== path)))
+  handle('projects:preview', [idSchema], (id) => {
+    const { contents: _, ...preview } = readSources(store.getProject(id).sources)
+    return preview
+  })
+
+  handle('logo:get', [], logo.get)
+  handle('logo:set', [logoSchema], (png: string | null) => { logo.set(png ? nativeImage.createFromDataURL(png) : null); return logo.get() })
+  handle('logo:pick', [], async () => {
+    const { filePaths } = await dialog.showOpenDialog(window!, { properties: ['openFile'], filters: [{ name: 'Image', extensions: ['png', 'jpg', 'jpeg'] }] })
+    if (!filePaths[0]) return logo.get()
+    if (statSync(filePaths[0]).size > 5_000_000) throw new Error('Image trop volumineuse (5 Mo maximum)')
+    logo.set(nativeImage.createFromPath(filePaths[0]))
+    return logo.get()
+  })
 
   handle('settings:get', [], settings)
   handle('settings:provider', [providerSchema], (p) => { store.setSetting('provider', p); return settings() })

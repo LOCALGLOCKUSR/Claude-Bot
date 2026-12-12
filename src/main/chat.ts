@@ -1,5 +1,6 @@
 import type { Bot, ChatEvent } from '../shared/types'
 import type { Store } from './db'
+import { withContext } from './projects'
 import { ProviderError, type ModelProvider } from './providers/types'
 
 export function systemPrompt(bot: Bot): string {
@@ -12,7 +13,7 @@ export function systemPrompt(bot: Bot): string {
   ].filter(Boolean).join('\n\n')
 }
 
-export function createChatService(store: Store, provider: () => ModelProvider, emit: (e: ChatEvent) => void) {
+export function createChatService(store: Store, provider: () => ModelProvider, emit: (e: ChatEvent) => void, context: (botId: string) => string = () => '') {
   const running = new Map<string, AbortController>()
 
   async function send(conversationId: string, text: string): Promise<void> {
@@ -24,13 +25,19 @@ export function createChatService(store: Store, provider: () => ModelProvider, e
     running.set(conversationId, abort)
     let answer = ''
     try {
+      // Project files travel with the latest message (not the command line), so the CLI session is not reused:
+      // that would pile up a copy of the files at every turn.
+      const documents = context(bot.id)
+      const history = store.listMessages(conversationId).map((m, i, all) =>
+        i === all.length - 1 ? { ...m, content: withContext(documents, m.content) } : m)
+      if (documents) store.setSession(conversationId, null)
       const usage = await provider().send({
         model: bot.model,
         system: systemPrompt(bot),
-        history: store.listMessages(conversationId),
-        sessionId: conversation.sessionId,
+        history,
+        sessionId: documents ? null : conversation.sessionId,
         signal: abort.signal,
-        onSession: (id) => store.setSession(conversationId, id),
+        onSession: (id) => { if (!documents) store.setSession(conversationId, id) },
         onDelta: (delta) => { answer += delta; emit({ conversationId, type: 'delta', text: delta }) },
       })
       store.addUsage(bot.id, usage.inputTokens, usage.outputTokens)

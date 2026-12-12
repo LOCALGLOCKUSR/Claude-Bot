@@ -5,9 +5,9 @@ import { Composer } from './Composer'
 import { ERRORS, Markdown } from './Markdown'
 import type { ChatState } from './useChat'
 
-interface Props { bot: Bot; draft?: string; chat: ChatState; onEdit: () => void; onSettings: () => void; onDuplicated: (copy: Bot) => void }
+interface Props { reads: string; bot: Bot; draft?: string; chat: ChatState; onEdit: () => void; onSettings: () => void; onDuplicated: (copy: Bot) => void }
 
-export function Chat({ bot, draft, chat, onEdit, onSettings, onDuplicated }: Props) {
+export function Chat({ reads, bot, draft, chat, onEdit, onSettings, onDuplicated }: Props) {
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [current, setCurrent] = useState<string>()
   const [messages, setMessages] = useState<Message[]>([])
@@ -49,6 +49,7 @@ export function Chat({ bot, draft, chat, onEdit, onSettings, onDuplicated }: Pro
         <header className="flex items-baseline gap-3">
           <h1 className="font-serif text-2xl">{bot.name}</h1>
           <span className="truncate text-sm text-mut">{bot.role}</span>
+          {reads && <span className="ml-auto shrink-0 rounded-lg bg-sel px-2 text-sm">Lit : {reads}</span>}
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" aria-live="polite">
           {!messages.length && !stream?.busy && <p className="m-auto text-mut">Écris un message pour commencer.</p>}

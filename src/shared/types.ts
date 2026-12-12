@@ -42,6 +42,11 @@ export type TeamEvent =
   | { conversationId: string; type: 'done' }
   | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
 
+export interface ProjectSource { path: string; kind: 'file' | 'folder' }
+export interface ProjectInput { name: string; instructions: string; botIds: string[]; teamIds: string[] }
+export interface Project extends ProjectInput { id: string; sources: ProjectSource[] }
+export interface ProjectPreview { files: string[]; chars: number; skipped: number; truncated: boolean; missing: string[] }
+
 export interface Settings { provider: ProviderKind; theme: Theme; hasApiKey: boolean }
 export interface ClaudeStatus { installed: boolean; loggedIn: boolean; path?: string }
 
@@ -74,6 +79,21 @@ export interface Api {
     send(conversationId: string, text: string): Promise<void>
     stop(conversationId: string): Promise<void>
     onEvent(listener: (event: TeamEvent) => void): () => void
+  }
+  projects: {
+    list(): Promise<Project[]>
+    create(input: ProjectInput): Promise<Project>
+    update(id: string, input: ProjectInput): Promise<Project>
+    remove(id: string): Promise<boolean>
+    /** Opens a system dialog; paths are never chosen by the interface itself. */
+    addSources(id: string, kind: ProjectSource['kind']): Promise<Project>
+    removeSource(id: string, path: string): Promise<Project>
+    preview(id: string): Promise<ProjectPreview>
+  }
+  logo: {
+    get(): Promise<string | null>
+    set(png: string | null): Promise<string | null>
+    pick(): Promise<string | null>
   }
   settings: {
     get(): Promise<Settings>

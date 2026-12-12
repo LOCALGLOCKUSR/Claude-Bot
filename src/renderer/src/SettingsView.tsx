@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import type { ClaudeStatus, ProviderKind, Settings, Theme, UpdateState } from '../../shared/types'
 import { ClaudeHelp, needsSetup } from './ClaudeHelp'
+import { LogoSettings } from './LogoSettings'
 import { VersionInfo } from './Updates'
 
-export function SettingsView({ settings, onChange, updates }: { settings: Settings; onChange: (s: Settings) => void; updates?: UpdateState }) {
+interface Props { settings: Settings; onChange: (s: Settings) => void; updates?: UpdateState; logo: string | null; onLogo: (logo: string | null) => void }
+
+export function SettingsView({ settings, onChange, updates, logo, onLogo }: Props) {
   const [status, setStatus] = useState<ClaudeStatus>()
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
@@ -61,6 +64,8 @@ export function SettingsView({ settings, onChange, updates }: { settings: Settin
       <select className="field w-60" aria-label="Thème" value={settings.theme} onChange={async (e) => onChange(await window.api.settings.setTheme(e.target.value as Theme))}>
         <option value="light">Clair</option><option value="dark">Sombre</option>
       </select>
+      <h2 className="mt-2 font-semibold">Logo de l’application</h2>
+      <LogoSettings logo={logo} onChange={onLogo} />
       <h2 className="mt-2 font-semibold">Mises à jour</h2>
       <VersionInfo state={updates} />
       <p className="mt-4 text-sm text-mut">Projet open source non officiel, sans lien avec Anthropic. Claude et Claude Code sont des marques d’Anthropic.</p>

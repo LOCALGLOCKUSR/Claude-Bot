@@ -8,7 +8,7 @@ import type { TeamsState } from './useTeams'
 
 const DOING = { plan: 'répartit le travail…', work: 'travaille…', final: 'rédige la synthèse…' }
 
-export function TeamChat({ team, bots, state, onEdit, onSettings }: { team: Team; bots: Bot[]; state: TeamsState; onEdit: () => void; onSettings: () => void }) {
+export function TeamChat({ reads, team, bots, state, onEdit, onSettings }: { reads: string; team: Team; bots: Bot[]; state: TeamsState; onEdit: () => void; onSettings: () => void }) {
   const [conversations, setConversations] = useState<TeamConversation[]>([])
   const [current, setCurrent] = useState<string>()
   const [messages, setMessages] = useState<TeamMessage[]>([])
@@ -44,6 +44,7 @@ export function TeamChat({ team, bots, state, onEdit, onSettings }: { team: Team
         <header className="flex items-center gap-3">
           <h1 className="font-serif text-2xl">{team.name}</h1>
           <span className="truncate text-sm text-mut">{manager ? `Manager : ${manager.name}` : 'Sans manager'}</span>
+          {reads && <span className="ml-auto shrink-0 rounded-lg bg-sel px-2 text-sm">Lit : {reads}</span>}
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto" aria-live="polite">
           {!messages.length && !run?.busy && <p className="m-auto max-w-sm text-center text-mut">Donne une mission à l’équipe. {manager?.name ?? 'Le manager'} la répartit puis te rend une synthèse.</p>}

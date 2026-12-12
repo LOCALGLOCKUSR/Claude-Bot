@@ -29,6 +29,14 @@ export const teamInputSchema = z
     memberIds: z.array(z.string().uuid()).min(1).max(6),
   })
   .refine((t) => !t.memberIds.includes(t.managerId) && new Set(t.memberIds).size === t.memberIds.length, 'Membres en double')
+export const projectInputSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  instructions: z.string().max(MAX_INSTRUCTIONS),
+  botIds: z.array(z.string().uuid()).max(100),
+  teamIds: z.array(z.string().uuid()).max(100),
+})
+export const sourceKindSchema = z.enum(['file', 'folder'])
+export const logoSchema = z.string().max(2_000_000).regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/).nullable()
 export const botExportSchema = z.object({ format: z.literal('claude-bot/v1'), bot: botInputSchema })
 export const idSchema = z.string().uuid()
 export const messageSchema = z.string().trim().min(1).max(MAX_MESSAGE)

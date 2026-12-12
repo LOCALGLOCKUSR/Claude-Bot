@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { botInputSchema, teamInputSchema } from '../shared/schema'
-import type { Bot, BotInput, Conversation, Message, Team, TeamConversation, TeamInput, TeamMessage } from '../shared/types'
+import { botInputSchema, projectInputSchema, teamInputSchema } from '../shared/schema'
+import type { Bot, BotInput, Conversation, Message, Team, TeamConversation, TeamInput, TeamMessage, Project, ProjectInput, ProjectSource } from '../shared/types'
 
 // Ordered migrations; never edit a released one, append a new one.
 const MIGRATIONS = [
@@ -18,6 +18,7 @@ const MIGRATIONS = [
    CREATE TABLE team_messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES team_conversations(id) ON DELETE CASCADE,
      kind TEXT NOT NULL CHECK (kind IN ('user','plan','work','final')), bot_id TEXT, author TEXT NOT NULL,
      content TEXT NOT NULL, created_at INTEGER NOT NULL);`,
+  `CREATE TABLE projects (id TEXT PRIMARY KEY, data TEXT NOT NULL, created_at INTEGER NOT NULL);`,
 ]
 
 type Row = Record<string, any>
@@ -52,7 +53,35 @@ export function openStore(path: string) {
     return toTeam(row)
   }
 
+  const toProject = (r: Row): Project => ({ ...(JSON.parse(r.data) as Omit<Project, 'id'>), id: r.id })
+  const getProject = (id: string): Project => {
+    const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Row | undefined
+    if (!row) throw new Error('Projet introuvable')
+    return toProject(row)
+  }
+  const writeProject = (id: string, project: Omit<Project, 'id'>) =>
+    void db.prepare('UPDATE projects SET data = ? WHERE id = ?').run(JSON.stringify(project), id)
+
   return {
+    listProjects: (): Project[] => (db.prepare('SELECT * FROM projects ORDER BY created_at').all() as Row[]).map(toProject),
+    getProject,
+    createProject(input: ProjectInput): Project {
+      const id = randomUUID()
+      db.prepare('INSERT INTO projects (id, data, created_at) VALUES (?, ?, ?)')
+        .run(id, JSON.stringify({ ...projectInputSchema.parse(input), sources: [] }), Date.now())
+      return getProject(id)
+    },
+    updateProject(id: string, input: ProjectInput): Project {
+      writeProject(id, { ...projectInputSchema.parse(input), sources: getProject(id).sources })
+      return getProject(id)
+    },
+    setProjectSources(id: string, sources: ProjectSource[]): Project {
+      const { id: _, ...project } = getProject(id)
+      const unique = [...new Map(sources.map((s) => [s.path, s])).values()].slice(0, 50)
+      writeProject(id, { ...project, sources: unique })
+      return getProject(id)
+    },
+    removeProject: (id: string) => void db.prepare('DELETE FROM projects WHERE id = ?').run(id),
     listTeams: (): Team[] => (db.prepare('SELECT * FROM teams ORDER BY created_at').all() as Row[]).map(toTeam),
     getTeam,
     createTeam(input: TeamInput): Team {

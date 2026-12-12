@@ -1,0 +1,81 @@
+import { useEffect, useState } from 'react'
+import { MAX_INSTRUCTIONS } from '../../shared/config'
+import type { Bot, Project, ProjectInput, ProjectPreview, ProjectSource, Team } from '../../shared/types'
+
+interface Props { project?: Project; bots: Bot[]; teams: Team[]; onSaved: (project: Project) => void; onClosed: () => void }
+
+export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) {
+  const [form, setForm] = useState<ProjectInput>({
+    name: project?.name ?? '', instructions: project?.instructions ?? '', botIds: project?.botIds ?? [], teamIds: project?.teamIds ?? [],
+  })
+  const [preview, setPreview] = useState<ProjectPreview>()
+  const [saved, setSaved] = useState(false)
+  const set = (patch: Partial<ProjectInput>) => { setSaved(false); setForm((f) => ({ ...f, ...patch })) }
+  const input = () => ({
+    ...form, name: form.name.trim(),
+    // Forget bots and teams that no longer exist.
+    botIds: form.botIds.filter((id) => bots.some((b) => b.id === id)), teamIds: form.teamIds.filter((id) => teams.some((t) => t.id === id)),
+  })
+
+  useEffect(() => { if (project) void window.api.projects.preview(project.id).then(setPreview) }, [project])
+
+  const save = async () => {
+    const result = project ? await window.api.projects.update(project.id, input()) : await window.api.projects.create(input())
+    onSaved(result)
+    setSaved(true)
+  }
+  const add = async (kind: ProjectSource['kind']) => onSaved(await window.api.projects.addSources(project!.id, kind))
+  const toggle = (key: 'botIds' | 'teamIds', id: string) => set({ [key]: form[key].includes(id) ? form[key].filter((x) => x !== id) : [...form[key], id] })
+  const access = (key: 'botIds' | 'teamIds', id: string, name: string) => (
+    <label key={id} className="card flex min-h-11 cursor-pointer items-center gap-2 px-3">
+      <input type="checkbox" className="size-5 accent-[var(--acc)]" checked={form[key].includes(id)} onChange={() => toggle(key, id)} />
+      {name}
+    </label>
+  )
+
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-8">
+      <h1 className="font-serif text-3xl">{project ? project.name : 'Nouveau projet'}</h1>
+      <label className="flex flex-col gap-1">Nom<input className="field" maxLength={40} placeholder="Mon site" value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="flex flex-col gap-1">Contexte à connaître
+        <textarea className="field" rows={5} maxLength={MAX_INSTRUCTIONS} placeholder="Le but du projet, les règles à suivre…" value={form.instructions} onChange={(e) => set({ instructions: e.target.value })} />
+      </label>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1">Qui peut lire ce projet</legend>
+        <div className="flex flex-wrap gap-2">
+          {teams.map((t) => access('teamIds', t.id, `Équipe ${t.name}`))}
+          {bots.map((b) => access('botIds', b.id, b.name))}
+        </div>
+        <p className="text-sm text-mut">Cocher une équipe donne accès pendant ses missions. Cocher un bot donne accès dans sa discussion privée.</p>
+      </fieldset>
+      <button className="btn-primary" disabled={!form.name.trim()} onClick={() => void save()}>{project ? (saved ? 'Enregistré' : 'Enregistrer') : 'Créer le projet'}</button>
+
+      {project && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-serif text-xl">Fichiers (lecture seule)</h2>
+          <div className="flex gap-2">
+            <button className="btn-soft" onClick={() => void add('folder')}>Ajouter un dossier</button>
+            <button className="btn-soft" onClick={() => void add('file')}>Ajouter des fichiers</button>
+          </div>
+          {project.sources.map((s) => (
+            <div key={s.path} className="card flex items-center justify-between gap-3 px-4 py-2">
+              <span className="min-w-0 truncate" title={s.path}>{s.kind === 'folder' ? 'Dossier' : 'Fichier'} : {s.path}</span>
+              <button className="btn-soft shrink-0" onClick={async () => onSaved(await window.api.projects.removeSource(project.id, s.path))}>Retirer</button>
+            </div>
+          ))}
+          {preview && project.sources.length > 0 && (
+            <div className="card flex flex-col gap-2 p-4 text-sm">
+              <p><strong>{preview.files.length} fichiers lus</strong>, environ {Math.ceil(preview.chars / 4).toLocaleString('fr-FR')} tokens ajoutés à chaque appel.</p>
+              {preview.skipped > 0 && <p className="text-mut">{preview.skipped} ignorés (secrets, binaires ou trop gros).</p>}
+              {preview.truncated && <p className="text-err">Trop de contenu : une partie n’est pas envoyée. Choisis un dossier plus petit.</p>}
+              {preview.missing.length > 0 && <p className="text-err">Introuvables : {preview.missing.join(', ')}</p>}
+              <details><summary className="cursor-pointer">Voir la liste</summary><ul className="mt-2 max-h-48 overflow-y-auto">{preview.files.map((f) => <li key={f}>{f}</li>)}</ul></details>
+            </div>
+          )}
+          <p className="text-sm text-mut">Ces fichiers sont envoyés à Claude quand un bot autorisé répond. N’ajoute rien de confidentiel.</p>
+          <button className="btn text-err self-start" onClick={async () => { if (await window.api.projects.remove(project.id)) onClosed() }}>Supprimer le projet</button>
+        </section>
+      )}
+    </div>
+  )
+}

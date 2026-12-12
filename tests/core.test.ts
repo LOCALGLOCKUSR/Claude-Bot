@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { createChatService, systemPrompt } from '../src/main/chat'
 import { downloadClaude, loginScript } from '../src/main/claudeInstall'
 import { createTeamRunner, parsePlan } from '../src/main/teamRun'
+import { projectContext, readSources } from '../src/main/projects'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
 import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
@@ -231,5 +232,53 @@ describe('teams', () => {
     expect(t.store.getTeam(t.teamId).managerId).toBe('')
     await expect(t.runner.run(t.conversation.id, 'go')).rejects.toThrow('incomplète')
     expect(parsePlan('pas du json', [t.a])).toEqual({ reply: 'pas du json' })
+  })
+})
+
+describe('projects', () => {
+  const folder = () => {
+    const root = join(mkdtempSync(join(tmpdir(), 'proj-')), 'site')
+    mkdirSync(join(root, 'src'), { recursive: true })
+    mkdirSync(join(root, 'node_modules'))
+    writeFileSync(join(root, 'src', 'app.ts'), 'export const ok = 1')
+    writeFileSync(join(root, 'node_modules', 'dep.js'), 'dependency')
+    writeFileSync(join(root, '.env'), 'TOKEN=abc')
+    writeFileSync(join(root, 'server.pem'), 'key material')
+    writeFileSync(join(root, 'config.ts'), 'const k = "sk-ant-api03-abcdefghij"')
+    writeFileSync(join(root, 'photo.bin'), Buffer.from([0, 1, 2]))
+    return root
+  }
+  it('reads text files and leaves secrets, binaries and dependencies out', () => {
+    const read = readSources([{ path: folder(), kind: 'folder' }, { path: '/does/not/exist', kind: 'file' }])
+    expect(read.files).toEqual(['site/src/app.ts'])
+    expect(read.missing).toEqual(['exist'])
+    expect(read.skipped).toBe(3)
+  })
+  it.skipIf(process.platform === 'win32')('does not follow links', () => {
+    const root = folder()
+    writeFileSync(join(root, '..', 'outside.txt'), 'private')
+    symlinkSync(join(root, '..', 'outside.txt'), join(root, 'link.txt'))
+    expect(readSources([{ path: root, kind: 'folder' }]).files).toEqual(['site/src/app.ts'])
+  })
+  it('stops at the size budget', () => {
+    expect(readSources([{ path: folder(), kind: 'folder' }], 3)).toMatchObject({ files: [], truncated: true })
+  })
+  it('sends files with the request only to bots that have access, without absolute paths', async () => {
+    const root = folder()
+    const seen: { content: string; sessionId: string | null }[] = []
+    const provider: ModelProvider = { async send(r) { seen.push({ content: r.history.at(-1)!.content, sessionId: r.sessionId }); r.onSession('s1'); return { inputTokens: 1, outputTokens: 1 } } }
+    const store = openStore(':memory:')
+    const bot = store.createBot(input)
+    const project = store.createProject({ name: 'Site', instructions: 'Rester simple', botIds: [bot.id], teamIds: [] })
+    store.setProjectSources(project.id, [{ path: root, kind: 'folder' }])
+    const chat = createChatService(store, () => provider, () => {}, (id) => projectContext(store.listProjects().filter((p) => p.botIds.includes(id))))
+    const conversation = store.createConversation(bot.id)
+    await chat.send(conversation.id, 'relis')
+    await chat.send(conversation.id, 'encore')
+    expect(seen[1]!.content).toContain('export const ok = 1')
+    expect(seen[1]!.content).not.toContain(tmpdir())
+    expect(seen[1]!.sessionId).toBeNull()
+    expect(store.listMessages(conversation.id)[0]!.content).toBe('relis')
+    expect(projectContext([])).toBe('')
   })
 })
