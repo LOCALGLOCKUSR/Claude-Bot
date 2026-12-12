@@ -16,6 +16,20 @@ export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) 
   })
   const [preview, setPreview] = useState<ProjectPreview>()
   const [saved, setSaved] = useState(false)
+  const [repo, setRepo] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [repoError, setRepoError] = useState('')
+  const addRepo = async (name: string) => {
+    setImporting(true)
+    setRepoError('')
+    try {
+      onSaved(await window.api.projects.addRepo(project!.id, name))
+      setRepo('')
+    } catch (e) {
+      setRepoError(String((e as Error).message).replace(/^.*Error: /, ''))
+    }
+    setImporting(false)
+  }
   const set = (patch: Partial<ProjectInput>) => { setSaved(false); setForm((f) => ({ ...f, ...patch })) }
   const input = () => ({
     ...form, name: form.name.trim(),
@@ -72,9 +86,15 @@ export function ProjectView({ project, bots, teams, onSaved, onClosed }: Props) 
             <button className="btn-soft" onClick={() => void add('folder')}>Ajouter un dossier</button>
             <button className="btn-soft" onClick={() => void add('file')}>Ajouter des fichiers</button>
           </div>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); void addRepo(repo) }}>
+            <input className="field min-w-0 flex-1" aria-label="Dépôt GitHub" placeholder="Dépôt GitHub public : proprietaire/nom" value={repo} onChange={(e) => setRepo(e.target.value)} />
+            <button className="btn-soft shrink-0" disabled={!repo.trim() || importing}>{importing ? 'Téléchargement…' : 'Importer'}</button>
+          </form>
+          {repoError && <p role="alert" className="text-sm text-err">{repoError}</p>}
           {project.sources.map((s) => (
             <div key={s.path} className="card flex items-center justify-between gap-3 px-4 py-2">
-              <span className="min-w-0 truncate" title={s.path}>{s.kind === 'folder' ? 'Dossier' : 'Fichier'} : {s.path}</span>
+              <span className="min-w-0 truncate" title={s.path}>{s.repo ? `GitHub : ${s.repo} (copie, lecture seule)` : `${s.kind === 'folder' ? 'Dossier' : 'Fichier'} : ${s.path}`}</span>
+              {s.repo && <button className="btn-soft ml-auto shrink-0" disabled={importing} onClick={() => void addRepo(s.repo!)}>Actualiser</button>}
               <button className="btn-soft shrink-0" onClick={async () => onSaved(await window.api.projects.removeSource(project.id, s.path))}>Retirer</button>
             </div>
           ))}

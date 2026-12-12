@@ -17,6 +17,8 @@ Choisis un manager et jusqu'à 6 membres, puis donne une mission à l'équipe. L
 ## Projets
 Donne à un bot ou à une équipe un dossier ou des fichiers, avec des notes sur le projet. Les fichiers qui ressemblent à des secrets, les binaires, `node_modules` et les liens sont ignorés. Ce qui est lu est envoyé à Claude : n'ajoute rien de confidentiel.
 
+On peut aussi importer un **dépôt GitHub public** (`proprietaire/nom`) : copie locale en lecture seule, actualisée à la demande.
+
 Trois modes : **lecture seule** ; **manuel** (tu vois les différences et tu appliques) ; **auto** (écrit directement, avec une pause pour les scripts et les grosses suppressions). Chaque changement appliqué peut être annulé. Les bots n'exécutent aucune commande. En mode auto, un texte piégé dans tes fichiers pourrait orienter ce qu'un bot écrit : garde-le pour des dossiers de confiance, de préférence sous git.
 
 ## Modèles

@@ -32,6 +32,8 @@ Pick a manager and up to 6 members, then give the team a mission. The manager sp
 ## Projects
 Give a bot or a team a folder or some files to read, plus notes about the project. Files that look like secrets (`.env`, keys, tokens), binaries, `node_modules` and links are left out, and the app lists what will be read. What is read is sent to Claude, so do not add confidential material.
 
+You can also import a **public GitHub repository** (`owner/name`): the app keeps a local read-only copy, refreshed on request, up to about 600 kB of text.
+
 Each project has a mode:
 - **Read only**: bots read.
 - **Manual**: bots propose files, you see the difference and click Apply.
@@ -48,6 +50,7 @@ Every applied change can be undone. Bots never run commands. In Auto mode, text 
 - Import and export bots as JSON (no secrets inside)
 - Light and dark themes. The interface is in French for now.
 - Projects: local folders and files, with read-only, manual or auto changes
+- Public GitHub repositories in projects; delete conversations; copy replies and code
 - Model (Sonnet, Haiku, Opus, Fable) and effort per bot
 - Change the app logo: a creature or your own image
 - Teams with a manager, live progress and mission history

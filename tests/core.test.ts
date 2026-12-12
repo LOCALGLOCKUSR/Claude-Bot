@@ -9,6 +9,7 @@ import { createTeamRunner, parsePlan } from '../src/main/teamRun'
 import { projectContext, readSources } from '../src/main/projects'
 import { createChanges } from '../src/main/changes'
 import { diffLines, parseReply, summarize } from '../src/shared/changes'
+import { downloadRepo, parseRepo } from '../src/main/github'
 import { openStore } from '../src/main/db'
 import { createApiProvider } from '../src/main/providers/api'
 import { childEnv, findClaude, claudeArgs, createCliProvider, transcriptPrompt } from '../src/main/providers/cli'
@@ -319,6 +320,9 @@ describe('proposed file changes', () => {
     expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ndeux\r\n')
     expect(changes.apply('chat', id, 0, preview!.stamp)[0]).toMatchObject({ status: 'applied', canUndo: true })
     expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ntrois\r\n')
+    writeFileSync(join(root, 'src', 'a.ts'), 'plus récent')
+    expect(changes.preview('chat', id)[0]!.pause).toContain('reviendrait en arrière')
+    writeFileSync(join(root, 'src', 'a.ts'), 'un\r\ntrois\r\n')
     changes.undo('chat', id, 0)
     expect(readFileSync(join(root, 'src', 'a.ts'), 'utf8')).toBe('un\r\ndeux\r\n')
   })
@@ -361,5 +365,26 @@ describe('proposed file changes', () => {
     expect(changes.preview('chat', reply(block('site/n.md', 'x')))[0]!.status).toBe('refused')
     const mine = store.addMessage(conversation.id, 'user', block('site/n.md', 'x'))
     expect(() => changes.preview('chat', mine)).toThrow('introuvable')
+  })
+})
+
+describe('GitHub repositories', () => {
+  it('accepts only a repository name or github.com address', () => {
+    expect(parseRepo('https://github.com/a/b.git')).toEqual({ owner: 'a', name: 'b' })
+    for (const bad of ['a', 'a/..', 'https://evil.test/a/b', 'a/b/c', 'a/b?x=1']) expect(() => parseRepo(bad)).toThrow()
+  })
+  it('keeps text files and nothing that could leave the folder', async () => {
+    const entry = (path: string, extra = {}) => ({ path, type: 'blob', mode: '100644', size: 3, ...extra })
+    const urls: string[] = []
+    const get = (async (url: string) => {
+      urls.push(url)
+      if (url.includes('api.github.com')) return Response.json({ tree: [entry('src/a b.ts'), entry('../x'), entry('a\\b'), entry('.env'), entry('logo.png'), entry('link', { mode: '120000' }), entry('node_modules/d.js'), entry('big.ts', { size: 900_000 })] })
+      return new Response('abc')
+    }) as typeof fetch
+    const parent = mkdtempSync(join(tmpdir(), 'repo-'))
+    const { path, repo } = await downloadRepo('me/demo', parent, get)
+    expect(repo).toBe('me/demo')
+    expect(readSources([{ path, kind: 'folder' }]).files).toEqual(['demo/src/a b.ts'])
+    expect(urls.slice(1)).toEqual(['https://raw.githubusercontent.com/me/demo/HEAD/src/a%20b.ts'])
   })
 })

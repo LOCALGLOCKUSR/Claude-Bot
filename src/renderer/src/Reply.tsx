@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { diffLines, parseReply } from '../../shared/changes'
 import type { ChangePreview, ChangeScope } from '../../shared/types'
+import { CopyButton } from './CopyButton'
 import { Markdown } from './Markdown'
 
 /** A bot reply: text, plus one card for each file it proposes. */
@@ -36,6 +37,7 @@ export function Reply({ scope, messageId, content }: { scope: ChangeScope; messa
         )
       })}
       {error && <p role="alert" className="text-sm text-err">{error}</p>}
+      <div><CopyButton text={() => content} /></div>
     </>
   )
 }

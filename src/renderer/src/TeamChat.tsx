@@ -112,7 +112,12 @@ export function TeamChat({ reads, team, bots, state, onEdit, onSettings }: { rea
         <h2 className="font-serif text-lg">Historique</h2>
         <ul className="flex flex-col gap-1">
           {conversations.map((c) => (
-            <li key={c.id}><button className={`w-full cursor-pointer truncate rounded-lg px-2 py-2 text-left text-sm ${c.id === current ? 'bg-sel' : ''}`} onClick={() => setCurrent(c.id)}>{c.title}</button></li>
+            <li key={c.id} className="flex items-center"><button className={`min-w-0 flex-1 cursor-pointer truncate rounded-lg px-2 py-2 text-left text-sm ${c.id === current ? 'bg-sel' : ''}`} onClick={() => setCurrent(c.id)}>{c.title}</button>
+              <button aria-label={`Supprimer « ${c.title} »`} title="Supprimer" className="size-9 shrink-0 cursor-pointer rounded-lg text-mut" onClick={async () => {
+                if (!(await window.api.teams.removeConversation(c.id))) return
+                setConversations((list) => list.filter((x) => x.id !== c.id))
+                if (c.id === current) setCurrent(undefined)
+              }}>×</button></li>
           ))}
         </ul>
       </aside>

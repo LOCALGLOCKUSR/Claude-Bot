@@ -1,4 +1,6 @@
+import { useRef, type ComponentProps } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { CopyButton } from './CopyButton'
 import type { ErrorCode } from '../../shared/types'
 
 export const ERRORS: Record<ErrorCode, string> = {
@@ -11,10 +13,20 @@ export const ERRORS: Record<ErrorCode, string> = {
   unknown: 'La réponse a échoué.',
 }
 
+function Code(props: ComponentProps<'pre'>) {
+  const pre = useRef<HTMLPreElement>(null)
+  return (
+    <div>
+      <div className="flex justify-end"><CopyButton text={() => pre.current?.textContent ?? ''} /></div>
+      <pre ref={pre}>{props.children}</pre>
+    </div>
+  )
+}
+
 /** Model output: no raw HTML, no images, links open in the browser. */
 export function Markdown({ children }: { children: string }) {
   return (
-    <ReactMarkdown components={{ img: () => null, a: (p) => <a href={p.href} target="_blank" rel="noreferrer">{p.children}</a> }}>
+    <ReactMarkdown components={{ pre: (p) => <Code>{p.children}</Code>, img: () => null, a: (p) => <a href={p.href} target="_blank" rel="noreferrer">{p.children}</a> }}>
       {children}
     </ReactMarkdown>
   )

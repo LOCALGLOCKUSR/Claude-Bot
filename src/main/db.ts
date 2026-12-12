@@ -77,6 +77,7 @@ export function openStore(path: string) {
       const r = db.prepare('SELECT * FROM changes WHERE key = ?').get(key) as Row | undefined
       return r && { target: r.target, before: r.before, afterHash: r.after_hash }
     },
+    removeChange: (key: string) => void db.prepare('DELETE FROM changes WHERE key = ?').run(key),
     saveChange: (key: string, c: { target: string; before: string | null; afterHash: string }) =>
       void db.prepare('INSERT OR REPLACE INTO changes (key, target, before, after_hash) VALUES (?, ?, ?, ?)').run(key, c.target, c.before, c.afterHash),
     listProjects: (): Project[] => (db.prepare('SELECT * FROM projects ORDER BY created_at').all() as Row[]).map(toProject),
@@ -118,6 +119,7 @@ export function openStore(path: string) {
       db.prepare('INSERT INTO team_conversations (id, team_id, title, updated_at) VALUES (?, ?, ?, ?)').run(c.id, teamId, c.title, c.updatedAt)
       return c
     },
+    removeTeamConversation: (id: string) => void db.prepare('DELETE FROM team_conversations WHERE id = ?').run(id),
     getTeamConversation(id: string) {
       const r = db.prepare('SELECT * FROM team_conversations WHERE id = ?').get(id) as Row | undefined
       if (!r) throw new Error('Mission introuvable')
@@ -160,6 +162,7 @@ export function openStore(path: string) {
       db.prepare('INSERT INTO conversations (id, bot_id, title, updated_at) VALUES (?, ?, ?, ?)').run(c.id, botId, c.title, c.updatedAt)
       return c
     },
+    removeConversation: (id: string) => void db.prepare('DELETE FROM conversations WHERE id = ?').run(id),
     getConversation(id: string) {
       const r = db.prepare('SELECT * FROM conversations WHERE id = ?').get(id) as Row | undefined
       if (!r) throw new Error('Conversation introuvable')

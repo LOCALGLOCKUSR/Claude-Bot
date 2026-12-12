@@ -44,7 +44,8 @@ export type TeamEvent =
   | { conversationId: string; type: 'done' }
   | { conversationId: string; type: 'error'; code: ErrorCode; detail: string }
 
-export interface ProjectSource { path: string; kind: 'file' | 'folder' }
+/** `repo` marks a local copy of a GitHub repository: read-only. */
+export interface ProjectSource { path: string; kind: 'file' | 'folder'; repo?: string }
 export interface ProjectInput { name: string; instructions: string; botIds: string[]; teamIds: string[]; access: Access }
 export interface Project extends ProjectInput { id: string; sources: ProjectSource[] }
 export interface ProjectPreview { files: string[]; chars: number; skipped: number; truncated: boolean; missing: string[] }
@@ -83,6 +84,7 @@ export interface Api {
     messages(conversationId: string): Promise<Message[]>
     start(botId: string): Promise<Conversation>
     send(conversationId: string, text: string): Promise<void>
+    removeConversation(conversationId: string): Promise<boolean>
     stop(conversationId: string): Promise<void>
     onEvent(listener: (event: ChatEvent) => void): () => void
   }
@@ -95,6 +97,7 @@ export interface Api {
     messages(conversationId: string): Promise<TeamMessage[]>
     start(teamId: string): Promise<TeamConversation>
     send(conversationId: string, text: string): Promise<void>
+    removeConversation(conversationId: string): Promise<boolean>
     stop(conversationId: string): Promise<void>
     onEvent(listener: (event: TeamEvent) => void): () => void
   }
@@ -107,6 +110,8 @@ export interface Api {
     addSources(id: string, kind: ProjectSource['kind']): Promise<Project>
     removeSource(id: string, path: string): Promise<Project>
     preview(id: string): Promise<ProjectPreview>
+    /** Downloads (or downloads again) a public GitHub repository. */
+    addRepo(id: string, repo: string): Promise<Project>
   }
   changes: {
     preview(scope: ChangeScope, messageId: string): Promise<ChangePreview[]>

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, safeStorage, shell } from 'electron'
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { APP_NAME } from '../shared/config'
@@ -13,6 +13,7 @@ import { createApiProvider } from './providers/api'
 import { claudeStatus, createCliProvider, findClaude } from './providers/cli'
 import { createFakeProvider } from './providers/fake'
 import { createLogo } from './logo'
+import { downloadRepo } from './github'
 import { projectContext, readSources } from './projects'
 import { createTeamRunner } from './teamRun'
 import { createUpdater } from './updater'
@@ -146,6 +147,7 @@ function register(store: Store): void {
     })
     if (response !== 1) return false
     store.removeProject(id)
+    rmSync(join(data, 'repos', id), { recursive: true, force: true }) // downloaded copies only
     return true
   })
   handle('projects:addSources', [idSchema, sourceKindSchema], async (id, kind: 'file' | 'folder') => {
@@ -154,8 +156,32 @@ function register(store: Store): void {
     })
     return store.setProjectSources(id, [...store.getProject(id).sources, ...filePaths.map((path) => ({ path, kind }))])
   })
-  handle('projects:removeSource', [idSchema, z.string().max(1000)], (id, path) =>
-    store.setProjectSources(id, store.getProject(id).sources.filter((s) => s.path !== path)))
+  handle('projects:removeSource', [idSchema, z.string().max(1000)], (id, path: string) => {
+    const sources = store.getProject(id).sources
+    const source = sources.find((s) => s.path === path)
+    if (source?.repo) rmSync(source.path, { recursive: true, force: true }) // our own copy
+    return store.setProjectSources(id, sources.filter((s) => s !== source))
+  })
+  handle('projects:addRepo', [idSchema, z.string().max(200)], async (id, input: string) => {
+    store.getProject(id)
+    const { path, repo } = await downloadRepo(input, join(data, 'repos', id))
+    return store.setProjectSources(id, [...store.getProject(id).sources.filter((s) => s.path !== path), { path, kind: 'folder', repo }])
+  })
+
+  const confirmDelete = async (message: string) =>
+    (await dialog.showMessageBox(window!, { type: 'warning', buttons: ['Annuler', 'Supprimer'], cancelId: 0, defaultId: 0, message })).response === 1
+  handle('chat:removeConversation', [idSchema], async (id) => {
+    if (!(await confirmDelete('Supprimer cette conversation ?'))) return false
+    chat.stop(id)
+    store.removeConversation(id)
+    return true
+  })
+  handle('teams:removeConversation', [idSchema], async (id) => {
+    if (!(await confirmDelete('Supprimer cette mission ?'))) return false
+    teams.stop(id)
+    store.removeTeamConversation(id)
+    return true
+  })
   handle('projects:preview', [idSchema], (id) => {
     const { contents: _, ...preview } = readSources(store.getProject(id).sources)
     return preview

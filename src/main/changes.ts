@@ -37,6 +37,7 @@ export function resolveTarget(projects: Project[], shown: string): { path: strin
   if (!matches.length) refuse('Ce fichier n’est dans aucun projet que ce bot peut modifier')
   if (new Set(matches.map((m) => m.source.path)).size > 1) refuse('Deux dossiers de projet portent ce nom')
   const { project, source } = matches[0]!
+  if (source.repo) refuse('Une copie de dépôt GitHub est en lecture seule')
 
   const root = statOf(source.path) ?? refuse('Le dossier du projet est introuvable')
   if (root.isSymbolicLink()) refuse('Les liens ne sont pas suivis')
@@ -121,7 +122,9 @@ export function createChanges(store: Store) {
         return {
           ...empty, status: applied ? 'applied' as const : 'ready' as const,
           before: applied && record ? record.before : p.before, after: p.after,
-          pause: !applied && p.project.access === 'auto' ? danger(path, p) : undefined,
+          pause: applied ? undefined
+            : record ? 'déjà appliqué, et le fichier a changé depuis : appliquer reviendrait en arrière'
+            : p.project.access === 'auto' ? danger(path, p) : undefined,
           stamp: hash(p.target, p.before), canUndo: Boolean(record && record.target === p.target && record.afterHash === hash(p.before)),
         }
       } catch (error) {
@@ -147,13 +150,16 @@ export function createChanges(store: Store) {
     apply,
     /** Called once when a reply is saved: writes what belongs to an automatic project and is not dangerous. */
     autoApply(scope: ChangeScope, messageId: string): void {
-      const { projects, proposals } = load(scope, messageId)
-      proposals.forEach(({ path, content }, index) => {
-        try {
-          const p = plan(projects, path, content)
-          if (p.project.access === 'auto' && p.before !== p.after && !danger(path, p)) apply(scope, messageId, index, hash(p.target, p.before))
-        } catch { /* refused or failed: the card shows why */ }
-      })
+      // Never throws: the reply is already saved and must not be reported as failed.
+      try {
+        const { projects, proposals } = load(scope, messageId)
+        proposals.forEach(({ path, content }, index) => {
+          try {
+            const p = plan(projects, path, content)
+            if (p.project.access === 'auto' && p.before !== p.after && !danger(path, p)) apply(scope, messageId, index, hash(p.target, p.before))
+          } catch { /* refused or failed: the card shows why */ }
+        })
+      } catch { /* nothing to apply */ }
     },
     undo(scope: ChangeScope, messageId: string, index: number): ChangePreview[] {
       const { projects, proposals } = load(scope, messageId)
@@ -165,6 +171,7 @@ export function createChanges(store: Store) {
         throw new Error('Le fichier a été modifié depuis : annulation refusée')
       if (record.before === null) rmSync(path)
       else write(path, record.before)
+      store.removeChange(`${messageId}:${index}`)
       return preview(scope, messageId)
     },
   }

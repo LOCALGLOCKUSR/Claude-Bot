@@ -17,17 +17,17 @@ const api: Api = {
   },
   chat: {
     conversations: call('chat:conversations'), messages: call('chat:messages'), start: call('chat:start'),
-    send: call('chat:send'), stop: call('chat:stop'),
+    send: call('chat:send'), removeConversation: call('chat:removeConversation'), stop: call('chat:stop'),
     onEvent: listen<ChatEvent>('chat:event'),
   },
   teams: {
     list: call('teams:list'), create: call('teams:create'), update: call('teams:update'), remove: call('teams:remove'),
     conversations: call('teams:conversations'), messages: call('teams:messages'), start: call('teams:start'),
-    send: call('teams:send'), stop: call('teams:stop'), onEvent: listen<TeamEvent>('teams:event'),
+    send: call('teams:send'), removeConversation: call('teams:removeConversation'), stop: call('teams:stop'), onEvent: listen<TeamEvent>('teams:event'),
   },
   projects: {
     list: call('projects:list'), create: call('projects:create'), update: call('projects:update'), remove: call('projects:remove'),
-    addSources: call('projects:addSources'), removeSource: call('projects:removeSource'), preview: call('projects:preview'),
+    addSources: call('projects:addSources'), removeSource: call('projects:removeSource'), preview: call('projects:preview'), addRepo: call('projects:addRepo'),
   },
   changes: { preview: call('changes:preview'), apply: call('changes:apply'), undo: call('changes:undo') },
   logo: { get: call('logo:get'), set: call('logo:set'), pick: call('logo:pick') },
